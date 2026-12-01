@@ -1,0 +1,23 @@
+# GameFeed (nombre provisional)
+
+App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, en oferta y próximos), personalizado según lo que ves, con filtros, carrito propio y paso guiado a Steam. Proyecto de portfolio (desarrollo móvil). React Native + Expo, Firebase (plan gratuito), datos de Steam publicados en GitHub Pages. Coste 0.
+
+## Documentos
+
+- **Diseño (aprobado):** [docs/specs/2026-12-01-gamefeed-design.md](docs/specs/2026-12-01-gamefeed-design.md)
+- **Plan 1 de 4 — Ingesta de Steam:** [docs/plans/2026-12-01-ingesta-steam.md](docs/plans/2026-12-01-ingesta-steam.md)
+- Planes pendientes: 2 — feed, filtros y personalización · 3 — carrito, usuarios, región, idioma y "Llevar a Steam" · 4 — notificaciones y distribución.
+
+## Estado (2026-12-01)
+
+- [x] Diseño definido y aprobado.
+- [x] Plan 1 escrito.
+- [ ] Ejecutar el plan 1, en una rama `ingesta` que se une a `main` al terminar. Requiere Node.js 22 LTS.
+
+## Puesta en marcha
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install --id OpenJS.NodeJS.LTS -e --source winget
+git clone https://github.com/JADM03/A.git
+```
