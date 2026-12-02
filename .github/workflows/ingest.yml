@@ -40,14 +40,18 @@ jobs:
         working-directory: ingest
         run: npx tsx src/main.ts --data ../data
 
-      - name: Commit and push data
+      # The data branch is bot-owned and kept as a single commit: each run
+      # amends it and force-pushes, so history never accumulates large blobs.
+      - name: Replace data branch commit and push
         working-directory: data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "chore(data): ingest $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push origin HEAD:data
+          if ! git diff --cached --quiet; then
+            git commit --amend -m "chore(data): ingest $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push --force origin HEAD:data
+          fi
 
       - name: Keepalive
         if: always()
