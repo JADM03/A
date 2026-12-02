@@ -1,22 +1,10 @@
 import { CONFIG, type IngestConfig } from './config.js';
 import { createHttpClient } from './http.js';
 import { runIngest, CatalogTooSmallError } from './build.js';
+import { parseArgs } from './args.js';
 import { readState, writeOutputs } from './store.js';
 
 const USAGE = 'Usage: tsx src/main.ts --data <dir> [--limit N]';
-
-function parseArgs(argv: string[]): { data: string; limit?: number } | null {
-  let data: string | undefined;
-  let limit: number | undefined;
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--data') data = argv[++i];
-    else if (argv[i] === '--limit') {
-      limit = Number(argv[++i]);
-      if (!Number.isInteger(limit) || limit < 1) return null;
-    }
-  }
-  return data ? { data, limit } : null;
-}
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));

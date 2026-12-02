@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { RegionPrices } from '../../shared/catalog.js';
 import type { IngestResult, IngestState } from './build.js';
@@ -20,9 +20,21 @@ async function readJson<T>(path: string): Promise<T | null> {
   }
 }
 
-async function writeJson(path: string, value: unknown, indent?: number): Promise<void> {
+// Writes to a temp file in the same directory, then renames into place.
+async function writeAtomic(path: string, content: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(value, null, indent), 'utf8');
+  const tmp = `${path}.${process.pid}.tmp`;
+  try {
+    await writeFile(tmp, content, 'utf8');
+    await rename(tmp, path);
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
+  }
+}
+
+async function writeJson(path: string, value: unknown, indent?: number): Promise<void> {
+  await writeAtomic(path, JSON.stringify(value, null, indent));
 }
 
 export async function readState(dataDir: string, regions: string[]): Promise<IngestState> {
@@ -38,15 +50,16 @@ export async function readState(dataDir: string, regions: string[]): Promise<Ing
   return state;
 }
 
+// Order matters: state and prices first, catalog last, so a mid-way failure
+// never leaves a new catalog next to old prices/history.
 export async function writeOutputs(dataDir: string, result: IngestResult): Promise<void> {
-  await mkdir(dataDir, { recursive: true });
-  await writeFile(join(dataDir, '.nojekyll'), '', 'utf8');
-  await writeJson(join(dataDir, 'public/catalog.json'), result.catalog);
-  for (const [cc, prices] of Object.entries(result.prices)) {
-    await writeJson(join(dataDir, 'public/prices', `${cc}.json`), prices);
-  }
+  await writeAtomic(join(dataDir, '.nojekyll'), '');
   await writeJson(join(dataDir, 'state/details-cache.json'), result.state.detailsCache, 2);
   for (const [cc, history] of Object.entries(result.state.history)) {
     await writeJson(join(dataDir, 'state/history', `${cc}.json`), history, 2);
   }
+  for (const [cc, prices] of Object.entries(result.prices)) {
+    await writeJson(join(dataDir, 'public/prices', `${cc}.json`), prices);
+  }
+  await writeJson(join(dataDir, 'public/catalog.json'), result.catalog);
 }

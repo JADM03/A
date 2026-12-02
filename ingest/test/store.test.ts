@@ -53,4 +53,12 @@ describe('store', () => {
     await writeFile(join(tmp, 'state/details-cache.json'), '{oops');
     await expect(readState(tmp, ['us'])).rejects.toThrow();
   });
+
+  it('no reemplaza catalog.json si falla otra escritura', async () => {
+    await mkdir(join(tmp, 'public'), { recursive: true });
+    await writeFile(join(tmp, 'public/catalog.json'), '{"old":true}');
+    await mkdir(join(tmp, 'public/prices/us.json'), { recursive: true });
+    await expect(writeOutputs(tmp, makeResult())).rejects.toThrow();
+    expect(await readFile(join(tmp, 'public/catalog.json'), 'utf8')).toBe('{"old":true}');
+  });
 });
