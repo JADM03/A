@@ -1,0 +1,56 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtemp, rm, readFile, mkdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readState, writeOutputs } from '../src/store.js';
+import type { IngestResult } from '../src/build.js';
+import type { RegionPrices } from '../../shared/catalog.js';
+
+let tmp: string;
+beforeEach(async () => {
+  tmp = await mkdtemp(join(tmpdir(), 'store-'));
+});
+afterEach(async () => {
+  await rm(tmp, { recursive: true, force: true });
+});
+
+const us: RegionPrices = {
+  version: 1,
+  region: 'us',
+  currency: 'USD',
+  generatedAt: '2026-12-01T00:00:00.000Z',
+  prices: { '10': { initial: 1999, final: 999, discountPercent: 50, formatted: '$9.99' } },
+};
+
+function makeResult(): IngestResult {
+  return {
+    catalog: { version: 1, generatedAt: '2026-12-01T00:00:00.000Z', games: [] },
+    prices: { us },
+    state: {
+      detailsCache: { '10': { fetchedAt: '2026-12-01T00:00:00.000Z', data: null } },
+      history: { us: {} },
+      previousPrices: { us },
+    },
+  };
+}
+
+describe('store', () => {
+  it('readState devuelve estado vacío si no hay nada', async () => {
+    expect(await readState(tmp, ['us'])).toEqual({ detailsCache: {}, history: {}, previousPrices: {} });
+  });
+
+  it('writeOutputs + readState hacen ida y vuelta', async () => {
+    const result = makeResult();
+    await writeOutputs(tmp, result);
+    expect(JSON.parse(await readFile(join(tmp, 'public/catalog.json'), 'utf8'))).toEqual(result.catalog);
+    expect(await readState(tmp, ['us'])).toEqual({ ...result.state, previousPrices: result.prices });
+    expect(existsSync(join(tmp, '.nojekyll'))).toBe(true);
+  });
+
+  it('lanza si el JSON está malformado', async () => {
+    await mkdir(join(tmp, 'state'), { recursive: true });
+    await writeFile(join(tmp, 'state/details-cache.json'), '{oops');
+    await expect(readState(tmp, ['us'])).rejects.toThrow();
+  });
+});
