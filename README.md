@@ -12,7 +12,8 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 
 - [x] Diseño definido y aprobado.
 - [x] Plan 1 escrito.
-- [ ] Ejecutar el plan 1, en una rama `ingesta` que se une a `main` al terminar. Requiere Node.js 22 LTS.
+- [x] Ingesta de Steam implementada en la rama `ingesta` (pendiente de unir a `main`).
+- [ ] Activar GitHub Pages sobre la rama `data` y lanzar el workflow por primera vez. Requiere Node.js 22 LTS.
 
 ## Puesta en marcha
 
@@ -21,3 +22,12 @@ winget install --id Git.Git -e --source winget
 winget install --id OpenJS.NodeJS.LTS -e --source winget
 git clone https://github.com/JADM03/A.git
 ```
+
+## Datos de Steam
+
+Un workflow de GitHub Actions (`.github/workflows/ingest.yml`) ejecuta la ingesta cada 6 horas (y a mano con "Run workflow"). Lee el catálogo y los precios por región de Steam y publica el resultado como JSON estático en la rama `data`, servida con GitHub Pages:
+
+- Catálogo: `https://jadm03.github.io/A/public/catalog.json`
+- Precios por región: `https://jadm03.github.io/A/public/prices/<cc>.json` (por ejemplo `es.json`)
+
+Para ejecutar la ingesta en local, desde `ingest/`: `npx tsx src/main.ts --data <directorio> [--limit N]`.
