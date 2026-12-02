@@ -81,6 +81,7 @@ export async function runIngest(
   state: IngestState,
   cfg: IngestConfig,
   now: Date,
+  clock: () => number = Date.now,
 ): Promise<IngestResult> {
   const nowIso = now.toISOString();
 
@@ -92,6 +93,11 @@ export async function runIngest(
   // 2-3. details, filters, normalization
   const detailsCache: Record<string, CachedDetails> = { ...state.detailsCache };
   const games: CatalogGame[] = [];
+  const start = clock();
+  const deadlineMs = cfg.detailsDeadlineMinutes * 60_000;
+  let consecutiveFailures = 0;
+  let stopFetching = false;
+  let skipped = 0;
   for (const [appid, groups] of selected) {
     try {
       const key = String(appid);
@@ -100,7 +106,25 @@ export async function runIngest(
       if (cached && ageDays(cached.fetchedAt, now) < cfg.detailsTtlDays) {
         data = cached.data;
       } else {
-        data = await fetchAppDetails(http, appid);
+        if (!stopFetching && clock() - start > deadlineMs) {
+          stopFetching = true;
+          console.warn(`details deadline of ${cfg.detailsDeadlineMinutes} min reached; remaining uncached apps wait for the next run`);
+        }
+        if (stopFetching) {
+          skipped++;
+          continue;
+        }
+        try {
+          data = await fetchAppDetails(http, appid);
+        } catch (err) {
+          consecutiveFailures++;
+          if (consecutiveFailures >= cfg.maxConsecutiveDetailFailures) {
+            stopFetching = true;
+            console.warn(`${consecutiveFailures} consecutive details failures; skipping remaining uncached apps this run`);
+          }
+          throw err;
+        }
+        consecutiveFailures = 0;
         detailsCache[key] = { fetchedAt: nowIso, data };
       }
       if (!data || isAdult(data, cfg.adultDescriptorIds)) continue;
@@ -113,6 +137,8 @@ export async function runIngest(
       console.warn(`skipping app ${appid}: ${errMsg(err)}`);
     }
   }
+
+  if (skipped > 0) console.warn(`${skipped} uncached apps skipped this run`);
 
   // 4. safeguard
   if (games.length < cfg.minCatalog) throw new CatalogTooSmallError(games.length);
@@ -127,7 +153,12 @@ export async function runIngest(
     try {
       const fetched = await fetchRegionPrices(http, paidIds, cc, cfg.priceBatch);
       if (fetched.currency !== null) {
-        const ends = await fetchSaleEndDates(http, cc);
+        let ends: Record<string, string> = {};
+        try {
+          ends = await fetchSaleEndDates(http, cc);
+        } catch (err) {
+          console.warn(`sale end dates for ${cc} failed: ${errMsg(err)}`);
+        }
         const merged: Record<string, PriceEntry> = {};
         for (const [id, entry] of Object.entries(fetched.prices)) {
           const end = ends[id];

@@ -22,6 +22,8 @@ const cfg: IngestConfig = {
   detailsTtlDays: 7,
   priceBatch: 50,
   adultDescriptorIds: [3, 4],
+  detailsDeadlineMinutes: 75,
+  maxConsecutiveDetailFailures: 10,
   http: { minIntervalMs: 0, maxRetries: 0, baseBackoffMs: 0 },
 };
 
@@ -179,6 +181,51 @@ describe('runIngest', () => {
     expect(res.catalog.games.map((g) => g.appid)).toEqual([1]);
     expect(res.state.detailsCache['5']).toBeUndefined();
     expect(res.state.detailsCache['4']).toEqual({ fetchedAt: NOW.toISOString(), data: null });
+  });
+
+  it('si falla solo la fecha de fin de oferta conserva los precios frescos', async () => {
+    const t = baseTable();
+    t['https://store.steampowered.com/api/featuredcategories?cc=us&l=english'] = new HttpError(503, 'x');
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, emptyState(), cfg, NOW);
+    expect(res.prices.us!.generatedAt).toBe(NOW.toISOString());
+    expect(res.prices.us!.prices['1']!.saleEndsAt).toBeUndefined();
+    expect(res.prices.us!.prices['1']!.final).toBe(1000);
+  });
+
+  it('tras el plazo no pide más detalles no cacheados pero usa los cacheados', async () => {
+    const t = baseTable();
+    const state = emptyState();
+    state.detailsCache['5'] = { fetchedAt: '2026-11-30T00:00:00Z', data: game(5) };
+    const { http, urls } = fakeHttp(t);
+    const isDetail = (u: string) => u.includes('appids=') && !u.includes('price_overview');
+    const clock = () => (urls.some(isDetail) ? 76 * 60_000 : 0);
+    const res = await runIngest(http, state, cfg, NOW, clock);
+    const detailUrls = urls.filter(isDetail);
+    // first uncached id fetched, then deadline trips
+    expect(detailUrls.length).toBe(1);
+    expect(res.catalog.games.map((g) => g.appid)).toContain(5);
+    expect(console.warn).toHaveBeenCalled();
+  });
+
+  it('tras N fallos consecutivos deja de pedir detalles no cacheados', async () => {
+    const t: Table = {};
+    const ids = Array.from({ length: 12 }, (_, i) => i + 1);
+    t[searchUrl('new', 0, 100)] = html(ids);
+    t[searchUrl('sale', 0, 100)] = html([]);
+    t[searchUrl('upcoming', 0, 100)] = html([]);
+    for (const g of ['new', 'sale', 'upcoming'] as const) t[searchUrl(g, 100, 100)] = html([]);
+    for (const id of ids) t[detailsUrl(id)] = new HttpError(503, 'x');
+    const { http, urls } = fakeHttp(t);
+    const state = emptyState();
+    state.detailsCache['12'] = { fetchedAt: '2026-11-30T00:00:00Z', data: game(12) };
+    t[pricesUrl([12], 'us')] = { '12': priceOf(1) };
+    t[pricesUrl([12], 'gb')] = { '12': priceOf(1) };
+    for (const cc of ['us', 'gb']) t[`https://store.steampowered.com/api/featuredcategories?cc=${cc}&l=english`] = {};
+    const res = await runIngest(http, state, { ...cfg, pool: { new: 20, sale: 20, upcoming: 20 } }, NOW);
+    for (let id = 1; id <= 10; id++) expect(urls).toContain(detailsUrl(id));
+    expect(urls).not.toContain(detailsUrl(11));
+    expect(res.catalog.games.map((g) => g.appid)).toEqual([12]);
   });
 
   it('poda la caché antigua fuera del catálogo', async () => {

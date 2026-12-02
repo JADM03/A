@@ -12,6 +12,8 @@ export interface IngestConfig {
   detailsTtlDays: number;
   priceBatch: number;
   adultDescriptorIds: number[];
+  detailsDeadlineMinutes: number;
+  maxConsecutiveDetailFailures: number;
   http: { minIntervalMs: number; maxRetries: number; baseBackoffMs: number };
 }
 
@@ -27,5 +29,7 @@ export const CONFIG: IngestConfig = {
   detailsTtlDays: 7,
   priceBatch: 50,
   adultDescriptorIds: [3, 4],
-  http: { minIntervalMs: 1500, maxRetries: 4, baseBackoffMs: 5000 },
+  detailsDeadlineMinutes: 75,
+  maxConsecutiveDetailFailures: 10,
+  http: { minIntervalMs: 1600, maxRetries: 4, baseBackoffMs: 5000 },
 };
