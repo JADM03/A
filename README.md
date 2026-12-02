@@ -13,9 +13,11 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - [x] Diseño definido y aprobado.
 - [x] Plan 1 escrito.
 - [x] Ingesta de Steam implementada en la rama `ingesta` (pendiente de unir a `main`).
-- [ ] Activar GitHub Pages sobre la rama `data` y lanzar el workflow por primera vez. Requiere Node.js 22 LTS.
+- [ ] Activar GitHub Pages sobre la rama `data` y lanzar el workflow por primera vez.
 
 ## Puesta en marcha
+
+Requiere Node.js 22 LTS. La fase de detalles de la ingesta se corta a los 75 minutos (o tras 10 fallos seguidos); lo pendiente se pide en la siguiente ejecución.
 
 ```powershell
 winget install --id Git.Git -e --source winget

@@ -5,10 +5,14 @@ export interface CatalogGame {
   appid: number; name: string; headerImage: string;
   genres: string[]; categories: string[];
   releaseDate: string | null;   // ISO yyyy-mm-dd o null
-  releaseDateRaw: string; comingSoon: boolean;
+  releaseDateRaw: string;
+  // Upcoming games normally have no price entry: a missing price for a comingSoon
+  // game means "not purchasable yet", not "not sold in this region".
+  comingSoon: boolean;
   reviewCount: number; isFree: boolean;
   groups: GameGroup[]; quality: Quality; trailer: Trailer;
 }
 export interface Catalog { version: 1; generatedAt: string; games: CatalogGame[] }
 export interface PriceEntry { initial: number; final: number; discountPercent: number; formatted: string; saleEndsAt?: string }
+// See CatalogGame.comingSoon: absent prices for upcoming games mean "not purchasable yet".
 export interface RegionPrices { version: 1; region: string; currency: string; generatedAt: string; prices: Record<string, PriceEntry> }

@@ -89,7 +89,7 @@ App Expo (Android / iOS / Web) ◄───────────────�
 - Obtiene tres grupos: **recién lanzados**, **en oferta**, **próximos lanzamientos**, y para cada juego sus detalles: nombre, appid, etiquetas/géneros, fecha de lanzamiento, precio, descuento, fin de oferta si existe, imagen de portada y URLs de tráilers.
 - Respeta los límites de Steam: peticiones espaciadas, reintentos con espera, y caché de detalles ya conocidos (solo se piden de nuevo los precios).
 - Descarta juegos sin tráiler.
-- **Excluye contenido adulto/explícito** (juegos con etiquetas o descriptores de contenido sexual o restricción de edad).
+- **Excluye contenido adulto/explícito**: juegos con descriptores de contenido sexual (ids 3 y 4 de Steam). Los juegos con restricción de edad solo por violencia sí entran.
 - **Filtro de calidad**: los juegos ya lanzados y en oferta deben superar un mínimo (p. ej. un número pequeño de reseñas; umbral exacto a ajustar). Los juegos recién lanzados sin reseñas todavía entran en una **cuota reservada** del feed (ver 7.4), para que los indies nuevos tengan visibilidad sin llenar el feed.
 - **Tamaño del catálogo:** del orden de 500–1.500 juegos, lo que obliga a recorrer los resultados de búsqueda de Steam y no solo las listas destacadas (que traen unas pocas decenas). El constructor ajusta la cifra según el tiempo de ejecución y los límites de Steam.
 - Publica `catalog.json` (y opcionalmente fragmentos) en GitHub Pages, con un campo de versión/fecha.
