@@ -1,0 +1,77 @@
+export interface HttpClient {
+  getJson<T>(url: string): Promise<T>;
+  getText(url: string): Promise<string>;
+}
+
+export interface HttpOptions {
+  minIntervalMs: number;
+  maxRetries: number;
+  baseBackoffMs: number;
+  fetchImpl?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}
+
+export class HttpError extends Error {
+  constructor(public status: number, public url: string) {
+    super(`HTTP ${status} for ${url}`);
+    this.name = 'HttpError';
+  }
+}
+
+const USER_AGENT = 'GameFeedIngest/1.0';
+
+function isRetryable(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+function retryAfterMs(res: Response): number | null {
+  const raw = res.headers.get('retry-after');
+  if (raw === null) return null;
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : null;
+}
+
+export function createHttpClient(opts: HttpOptions): HttpClient {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = opts.now ?? Date.now;
+  let lastRequestAt: number | null = null;
+
+  async function throttle(): Promise<void> {
+    if (lastRequestAt !== null) {
+      const wait = opts.minIntervalMs - (now() - lastRequestAt);
+      if (wait > 0) await sleep(wait);
+    }
+    lastRequestAt = now();
+  }
+
+  async function request(url: string): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      await throttle();
+      let res: Response | null = null;
+      try {
+        res = await fetchImpl(url, { headers: { 'User-Agent': USER_AGENT } });
+      } catch (err) {
+        if (attempt >= opts.maxRetries) throw err;
+      }
+      if (res) {
+        if (res.ok) return res;
+        if (!isRetryable(res.status) || attempt >= opts.maxRetries) {
+          throw new HttpError(res.status, url);
+        }
+      }
+      const fromHeader = res && res.status === 429 ? retryAfterMs(res) : null;
+      await sleep(fromHeader ?? opts.baseBackoffMs * 2 ** attempt);
+    }
+  }
+
+  return {
+    async getText(url) {
+      return (await request(url)).text();
+    },
+    async getJson<T>(url: string) {
+      return (await request(url)).json() as Promise<T>;
+    },
+  };
+}

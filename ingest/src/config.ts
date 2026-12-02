@@ -1,0 +1,31 @@
+import type { GameGroup } from '../../shared/catalog.js';
+
+export interface IngestConfig {
+  regions: string[];
+  baseCc: string;
+  lang: string;
+  pool: Record<GameGroup, number>;
+  maxCatalog: number;
+  minCatalog: number;
+  minReviews: number;
+  newUnreviewedMaxAgeDays: number;
+  detailsTtlDays: number;
+  priceBatch: number;
+  adultDescriptorIds: number[];
+  http: { minIntervalMs: number; maxRetries: number; baseBackoffMs: number };
+}
+
+export const CONFIG: IngestConfig = {
+  regions: ['us', 'gb', 'es', 'mx', 'br', 'ar', 'cl', 'co', 'pe', 'ca', 'au', 'jp', 'pl'],
+  baseCc: 'us',
+  lang: 'english',
+  pool: { new: 700, sale: 600, upcoming: 300 },
+  maxCatalog: 1500,
+  minCatalog: 100,
+  minReviews: 10,
+  newUnreviewedMaxAgeDays: 30,
+  detailsTtlDays: 7,
+  priceBatch: 50,
+  adultDescriptorIds: [3, 4],
+  http: { minIntervalMs: 1500, maxRetries: 4, baseBackoffMs: 5000 },
+};
