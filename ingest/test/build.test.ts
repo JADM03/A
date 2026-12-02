@@ -1,0 +1,193 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { HttpClient } from '../src/http.js';
+import { HttpError } from '../src/http.js';
+import type { IngestConfig } from '../src/config.js';
+import type { RegionPrices } from '../../shared/catalog.js';
+import { searchUrl } from '../src/steam/search.js';
+import { detailsUrl, type SteamAppData } from '../src/steam/details.js';
+import { pricesUrl } from '../src/steam/prices.js';
+import { runIngest, CatalogTooSmallError, type IngestState } from '../src/build.js';
+
+const NOW = new Date('2026-12-01T00:00:00Z');
+
+const cfg: IngestConfig = {
+  regions: ['us', 'gb'],
+  baseCc: 'us',
+  lang: 'english',
+  pool: { new: 10, sale: 10, upcoming: 10 },
+  maxCatalog: 50,
+  minCatalog: 1,
+  minReviews: 10,
+  newUnreviewedMaxAgeDays: 30,
+  detailsTtlDays: 7,
+  priceBatch: 50,
+  adultDescriptorIds: [3, 4],
+  http: { minIntervalMs: 0, maxRetries: 0, baseBackoffMs: 0 },
+};
+
+function game(id: number, over: Partial<SteamAppData> = {}): SteamAppData {
+  return {
+    type: 'game',
+    name: `Game ${id}`,
+    steam_appid: id,
+    is_free: false,
+    header_image: 'https://x/h.jpg',
+    release_date: { coming_soon: false, date: '1 Jan, 2026' },
+    recommendations: { total: 100 },
+    content_descriptors: { ids: [] },
+    movies: [{ thumbnail: 't', mp4: { max: 'https://x/m.mp4' } }],
+    ...over,
+  };
+}
+
+const html = (ids: number[]) => ({
+  success: 1,
+  results_html: ids.map((i) => `<a data-ds-appid="${i}"></a>`).join(''),
+  total_count: 0,
+  start: 0,
+});
+
+const priceOf = (final: number) => ({
+  success: true,
+  data: {
+    price_overview: { currency: 'USD', initial: final, final, discount_percent: 0, final_formatted: `$${final}` },
+  },
+});
+
+type Table = Record<string, unknown>;
+
+function fakeHttp(table: Table) {
+  const urls: string[] = [];
+  const http: HttpClient = {
+    async getJson<T>(url: string): Promise<T> {
+      urls.push(url);
+      if (!(url in table)) throw new Error(`unexpected url ${url}`);
+      const v = table[url];
+      if (v instanceof Error) throw v;
+      return v as T;
+    },
+    async getText(): Promise<string> {
+      throw new Error('not used');
+    },
+  };
+  return { http, urls };
+}
+
+const emptyState = (): IngestState => ({ detailsCache: {}, history: {}, previousPrices: {} });
+
+function baseTable(): Table {
+  const t: Table = {};
+  t[searchUrl('new', 0, 100)] = html([1, 2, 3]);
+  t[searchUrl('sale', 0, 100)] = html([1, 4, 5]);
+  t[searchUrl('upcoming', 0, 100)] = html([]);
+  // discovery keeps paging until a page adds no new ids
+  for (const g of ['new', 'sale', 'upcoming'] as const) t[searchUrl(g, 100, 100)] = html([]);
+  const apps: Record<number, SteamAppData | null> = {
+    1: game(1),
+    2: game(2, { content_descriptors: { ids: [3] } }),
+    3: game(3, { movies: [] }),
+    4: null,
+    5: game(5),
+  };
+  for (const [id, data] of Object.entries(apps)) {
+    t[detailsUrl(Number(id))] = data ? { [id]: { success: true, data } } : { [id]: { success: false } };
+  }
+  for (const cc of ['us', 'gb']) {
+    t[pricesUrl([1, 5], cc)] = { '1': priceOf(1000), '5': priceOf(500) };
+    t[`https://store.steampowered.com/api/featuredcategories?cc=${cc}&l=english`] = {
+      specials: { items: [{ id: 1, discount_expiration: 1796490000 }] },
+    };
+  }
+  return t;
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('runIngest', () => {
+  it('construye catálogo con grupos y calidad', async () => {
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, emptyState(), cfg, NOW);
+    expect(res.catalog.version).toBe(1);
+    expect(res.catalog.generatedAt).toBe(NOW.toISOString());
+    expect(res.catalog.games.find((g) => g.appid === 1)!.groups).toEqual(['new', 'sale']);
+    expect(res.catalog.games.find((g) => g.appid === 5)!.quality).toBe('ok');
+    expect(res.prices.us!.prices['1']!.saleEndsAt).toBe('2026-12-05T17:00:00.000Z');
+    expect(res.prices.us!.currency).toBe('USD');
+    expect(res.state.history.us!['1']!.lowestFinal).toBe(1000);
+    expect(res.state.previousPrices).toEqual(res.prices);
+  });
+
+  it('usa la caché vigente sin pedir detalles', async () => {
+    const state = emptyState();
+    state.detailsCache['1'] = { fetchedAt: '2026-11-30T00:00:00Z', data: game(1) };
+    const { http, urls } = fakeHttp(baseTable());
+    await runIngest(http, state, cfg, NOW);
+    expect(urls).not.toContain(detailsUrl(1));
+    expect(urls).toContain(detailsUrl(5));
+  });
+
+  it('excluye adultos, sin tráiler y retirados', async () => {
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, emptyState(), cfg, NOW);
+    expect(res.catalog.games.map((g) => g.appid).sort()).toEqual([1, 5]);
+  });
+
+  it('lanza CatalogTooSmallError si el parser no encuentra juegos', async () => {
+    const t: Table = {};
+    for (const g of ['new', 'sale', 'upcoming'] as const) t[searchUrl(g, 0, 100)] = html([]);
+    const { http, urls } = fakeHttp(t);
+    await expect(runIngest(http, emptyState(), cfg, NOW)).rejects.toBeInstanceOf(CatalogTooSmallError);
+    expect(urls.some((u) => u.includes('filters=price_overview'))).toBe(false);
+  });
+
+  it('conserva precios anteriores de una región que falla', async () => {
+    const t = baseTable();
+    t[pricesUrl([1, 5], 'gb')] = new HttpError(503, 'x');
+    const prev: RegionPrices = {
+      version: 1, region: 'gb', currency: 'GBP', generatedAt: '2026-11-01T00:00:00Z',
+      prices: { '1': { initial: 1, final: 1, discountPercent: 0, formatted: '£1' } },
+    };
+    const state = emptyState();
+    state.previousPrices.gb = prev;
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, state, cfg, NOW);
+    expect(res.prices.gb).toEqual(prev);
+    expect(res.prices.us).toBeDefined();
+    expect(res.state.previousPrices).toEqual(res.prices);
+  });
+
+  it('omite una región que falla sin precios anteriores', async () => {
+    const t = baseTable();
+    t[pricesUrl([1, 5], 'gb')] = new HttpError(503, 'x');
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, emptyState(), cfg, NOW);
+    expect(res.prices.gb).toBeUndefined();
+  });
+
+  it('un juego que falla no tumba la ejecución ni se cachea', async () => {
+    const t = baseTable();
+    t[detailsUrl(5)] = new HttpError(503, 'x');
+    t[pricesUrl([1], 'us')] = { '1': priceOf(1000) };
+    t[pricesUrl([1], 'gb')] = { '1': priceOf(1000) };
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, emptyState(), cfg, NOW);
+    expect(res.catalog.games.map((g) => g.appid)).toEqual([1]);
+    expect(res.state.detailsCache['5']).toBeUndefined();
+    expect(res.state.detailsCache['4']).toEqual({ fetchedAt: NOW.toISOString(), data: null });
+  });
+
+  it('poda la caché antigua fuera del catálogo', async () => {
+    const state = emptyState();
+    state.detailsCache['999'] = { fetchedAt: '2026-01-01T00:00:00Z', data: null };
+    state.detailsCache['998'] = { fetchedAt: '2026-11-25T00:00:00Z', data: null };
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, state, cfg, NOW);
+    expect(res.state.detailsCache['999']).toBeUndefined();
+    expect(res.state.detailsCache['998']).toBeDefined();
+  });
+});
