@@ -78,6 +78,13 @@ describe('prices', () => {
     expect(urls[0]).toBe('https://store.steampowered.com/api/featuredcategories?cc=es&l=english');
   });
 
+  it('fetchSaleEndDates ignora discount_expiration no positivo', async () => {
+    const { http } = fakeHttp(() => ({
+      specials: { items: [{ id: 10, discount_expiration: 0 }, { id: 11, discount_expiration: -5 }] },
+    }));
+    expect(await fetchSaleEndDates(http, 'es')).toEqual({});
+  });
+
   it('fetchSaleEndDates tolera ausencia de specials o items', async () => {
     expect(await fetchSaleEndDates(fakeHttp(() => ({})).http, 'es')).toEqual({});
     expect(await fetchSaleEndDates(fakeHttp(() => ({ specials: {} })).http, 'es')).toEqual({});

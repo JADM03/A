@@ -62,7 +62,7 @@ export async function fetchSaleEndDates(
   );
   const ends: Record<string, string> = {};
   for (const item of res.specials?.items ?? []) {
-    if (typeof item.discount_expiration !== 'number') continue;
+    if (typeof item.discount_expiration !== 'number' || !(item.discount_expiration > 0)) continue;
     ends[String(item.id)] = new Date(item.discount_expiration * 1000).toISOString();
   }
   return ends;

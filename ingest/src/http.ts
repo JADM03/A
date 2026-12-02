@@ -71,7 +71,19 @@ export function createHttpClient(opts: HttpOptions): HttpClient {
       return (await request(url)).text();
     },
     async getJson<T>(url: string) {
-      return (await request(url)).json() as Promise<T>;
+      for (let attempt = 0; ; attempt++) {
+        const text = await (await request(url)).text();
+        try {
+          return JSON.parse(text) as T;
+        } catch {
+          if (attempt >= opts.maxRetries) {
+            const err = new HttpError(200, url);
+            err.message = `Invalid JSON from ${url}`;
+            throw err;
+          }
+          await sleep(opts.baseBackoffMs * 2 ** attempt);
+        }
+      }
     },
   };
 }

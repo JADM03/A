@@ -80,6 +80,24 @@ describe('http client', () => {
     expect(calls()).toBe(1);
   });
 
+  it('reintenta un 200 con JSON inválido', async () => {
+    const { http, calls } = setup([
+      { status: 200, body: '<html>error</html>' },
+      { status: 200, body: '{"ok":true}' },
+    ]);
+    expect(await http.getJson(url)).toEqual({ ok: true });
+    expect(calls()).toBe(2);
+  });
+
+  it('lanza HttpError con mensaje de JSON inválido tras maxRetries', async () => {
+    const { http, calls } = setup([{ status: 200, body: '<html>' }]);
+    const err = (await http.getJson(url).catch((e: unknown) => e)) as HttpError;
+    expect(err).toBeInstanceOf(HttpError);
+    expect(err.status).toBe(200);
+    expect(err.message).toContain('Invalid JSON');
+    expect(calls()).toBe(5);
+  });
+
   it('reintenta en errores de red y getText devuelve el texto', async () => {
     const { http, calls } = setup([new TypeError('fetch failed'), { status: 200, body: 'hola' }]);
     expect(await http.getText(url)).toBe('hola');
