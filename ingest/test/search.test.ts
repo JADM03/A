@@ -47,6 +47,14 @@ describe('search', () => {
     expect(urls[2]).toContain('start=200');
   });
 
+  it('se detiene cuando una página no añade ids nuevos', async () => {
+    const same = ids(1, 100);
+    const { http, urls } = fakeHttp([same, same, same, same]);
+    const result = await discoverAppIds(http, 'new', 500);
+    expect(result).toEqual(same);
+    expect(urls).toHaveLength(2);
+  });
+
   it('se detiene cuando una página no trae ids', async () => {
     const { http, urls } = fakeHttp([ids(1, 100), '', ids(500, 100)]);
     const result = await discoverAppIds(http, 'sale', 300);

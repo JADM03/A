@@ -41,8 +41,9 @@ export async function discoverAppIds(
   for (let start = 0; found.size < limit; start += PAGE_SIZE) {
     const res = await http.getJson<SearchResponse>(searchUrl(group, start, PAGE_SIZE));
     const pageIds = parseSearchAppIds(res.results_html ?? '');
-    if (pageIds.length === 0) break;
+    const before = found.size;
     for (const id of pageIds) found.add(id);
+    if (found.size === before) break;
   }
   return [...found].slice(0, limit);
 }
