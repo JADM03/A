@@ -33,8 +33,8 @@ async function writeAtomic(path: string, content: string): Promise<void> {
   }
 }
 
-async function writeJson(path: string, value: unknown, indent?: number): Promise<void> {
-  await writeAtomic(path, JSON.stringify(value, null, indent));
+async function writeJson(path: string, value: unknown): Promise<void> {
+  await writeAtomic(path, JSON.stringify(value));
 }
 
 export async function readState(dataDir: string, regions: string[]): Promise<IngestState> {
@@ -54,9 +54,9 @@ export async function readState(dataDir: string, regions: string[]): Promise<Ing
 // never leaves a new catalog next to old prices/history.
 export async function writeOutputs(dataDir: string, result: IngestResult): Promise<void> {
   await writeAtomic(join(dataDir, '.nojekyll'), '');
-  await writeJson(join(dataDir, 'state/details-cache.json'), result.state.detailsCache, 2);
+  await writeJson(join(dataDir, 'state/details-cache.json'), result.state.detailsCache);
   for (const [cc, history] of Object.entries(result.state.history)) {
-    await writeJson(join(dataDir, 'state/history', `${cc}.json`), history, 2);
+    await writeJson(join(dataDir, 'state/history', `${cc}.json`), history);
   }
   for (const [cc, prices] of Object.entries(result.prices)) {
     await writeJson(join(dataDir, 'public/prices', `${cc}.json`), prices);

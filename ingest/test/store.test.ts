@@ -48,6 +48,12 @@ describe('store', () => {
     expect(existsSync(join(tmp, '.nojekyll'))).toBe(true);
   });
 
+  it('escribe state/* en JSON compacto', async () => {
+    await writeOutputs(tmp, makeResult());
+    expect(await readFile(join(tmp, 'state/details-cache.json'), 'utf8')).not.toMatch(/\n/);
+    expect(await readFile(join(tmp, 'state/history/us.json'), 'utf8')).not.toMatch(/\n/);
+  });
+
   it('lanza si el JSON está malformado', async () => {
     await mkdir(join(tmp, 'state'), { recursive: true });
     await writeFile(join(tmp, 'state/details-cache.json'), '{oops');

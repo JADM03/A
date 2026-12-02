@@ -13,6 +13,7 @@ export interface SteamAppData {
   release_date: { coming_soon: boolean; date: string };
   recommendations?: { total: number };
   content_descriptors?: { ids: number[] | null };
+  required_age?: number | string;
   movies?: {
     highlight?: boolean;
     thumbnail: string;
@@ -39,7 +40,41 @@ export async function fetchAppDetails(
   const res = await http.getJson<Record<string, AppDetailsEntry | undefined>>(detailsUrl(appid));
   const entry = res[String(appid)];
   if (!entry || !entry.success || !entry.data) return null;
-  return entry.data;
+  return projectAppData(entry.data);
+}
+
+// Keeps only the fields the ingest uses, so the details cache stays small.
+function projectAppData(raw: SteamAppData): SteamAppData {
+  const out: SteamAppData = {
+    type: raw.type,
+    name: raw.name,
+    steam_appid: raw.steam_appid,
+    is_free: raw.is_free,
+    header_image: raw.header_image,
+    genres: raw.genres,
+    categories: raw.categories,
+    release_date: raw.release_date,
+    recommendations: raw.recommendations,
+    content_descriptors: raw.content_descriptors,
+    required_age: raw.required_age,
+  };
+  if (raw.movies) {
+    out.movies = raw.movies.map((mv) => {
+      const m: NonNullable<SteamAppData['movies']>[number] = {
+        highlight: mv.highlight,
+        thumbnail: mv.thumbnail,
+        hls_h264: mv.hls_h264,
+      };
+      if (mv.mp4) {
+        const mp4: Record<string, string> = {};
+        if (mv.mp4.max !== undefined) mp4.max = mv.mp4.max;
+        if (mv.mp4['480'] !== undefined) mp4['480'] = mv.mp4['480'];
+        m.mp4 = mp4;
+      }
+      return m;
+    });
+  }
+  return out;
 }
 
 const MONTHS: Record<string, number> = {

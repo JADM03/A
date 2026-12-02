@@ -76,6 +76,26 @@ describe('details', () => {
     expect(await fetchAppDetails(http, 10)).toEqual(base);
     expect(urls[0]).toBe(detailsUrl(10));
   });
+  it('fetchAppDetails recorta el payload al subconjunto SteamAppData', async () => {
+    const fat = {
+      ...base,
+      required_age: 18,
+      detailed_description: 'x'.repeat(100),
+      pc_requirements: { minimum: 'a' },
+      screenshots: [{ id: 1 }],
+      movies: [
+        { id: 7, name: 'T', highlight: true, thumbnail: 'https://x/t.jpg', webm: { max: 'https://x/w.webm' }, mp4: { max: 'https://x/max.mp4', '480': 'https://x/480.mp4', '1080': 'nope' }, hls_h264: 'https://x/m.m3u8' },
+      ],
+    };
+    const { http } = fakeHttp({ '10': { success: true, data: fat } });
+    const out = (await fetchAppDetails(http, 10))!;
+    expect(Object.keys(out).sort()).toEqual(
+      ['type', 'name', 'steam_appid', 'is_free', 'header_image', 'genres', 'categories', 'release_date', 'recommendations', 'content_descriptors', 'required_age', 'movies'].sort(),
+    );
+    expect(Object.keys(out.movies![0]!).sort()).toEqual(['highlight', 'hls_h264', 'mp4', 'thumbnail']);
+    expect(out.movies![0]).not.toHaveProperty('webm');
+    expect(out.movies![0]!.mp4).toEqual({ max: 'https://x/max.mp4', '480': 'https://x/480.mp4' });
+  });
   it('fetchAppDetails devuelve null si success es false', async () => {
     const { http } = fakeHttp({ '10': { success: false } });
     expect(await fetchAppDetails(http, 10)).toBeNull();
