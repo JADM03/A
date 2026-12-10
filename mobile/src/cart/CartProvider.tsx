@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import type { KeyValueStore } from '../data/catalogClient';
 import { useProfile } from '../feed/ProfileProvider';
-import { cartCount, cartReducer, visibleItems, type CartAction, type CartItem, type CartState } from './cart';
+import { cartCount, cartReducer, visibleItems, type CartItem, type CartState } from './cart';
 import { loadCart, saveCart } from './cartStore';
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -23,12 +23,37 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
+type Op =
+  | { kind: 'add' | 'toggle'; game: CatalogGame; price: PriceEntry | undefined; currency: string; now: number }
+  | { kind: 'remove' | 'markCarried'; appid: number; now: number }
+  | { kind: 'replace'; state: CartState };
+
+function isPresent(s: CartState, appid: number): boolean {
+  const i = s[String(appid)];
+  return !!i && !i.deleted;
+}
+
+/** Applies an operation to a state; `added` is the game when the operation effectively added it. */
+function applyOp(s: CartState, op: Op): { next: CartState; added: CatalogGame | null } {
+  switch (op.kind) {
+    case 'add':
+    case 'toggle': {
+      if (op.kind === 'toggle' && isPresent(s, op.game.appid)) return { next: cartReducer(s, { type: 'remove', appid: op.game.appid, now: op.now }), added: null };
+      if (isPresent(s, op.game.appid)) return { next: s, added: null };
+      return { next: cartReducer(s, { type: 'add', game: op.game, price: op.price, currency: op.currency, now: op.now }), added: op.game };
+    }
+    case 'remove': return { next: cartReducer(s, { type: 'remove', appid: op.appid, now: op.now }), added: null };
+    case 'markCarried': return { next: cartReducer(s, { type: 'markCarried', appid: op.appid, now: op.now }), added: null };
+    case 'replace': return { next: cartReducer(s, { type: 'replace', state: op.state }), added: null };
+  }
+}
+
 export function CartProvider({ children, store, now = Date.now }: { children: ReactNode; store?: KeyValueStore; now?: () => number }) {
   const { record } = useProfile();
   const storeRef = useRef<KeyValueStore>(store ?? AsyncStorage);
   const [state, setState] = useState<CartState>({});
   // Actions made before the stored cart has loaded are replayed on top of it.
-  const pending = useRef<CartAction[] | null>([]);
+  const pending = useRef<Op[] | null>([]);
   // Synchronous mirror of the state, so an add can tell whether it is effective.
   const stateRef = useRef<CartState>(state);
 
@@ -38,21 +63,29 @@ export function CartProvider({ children, store, now = Date.now }: { children: Re
       .catch((): CartState => ({}))
       .then((loaded) => {
         if (cancelled) return;
-        const actions = pending.current ?? [];
+        const ops = pending.current ?? [];
         pending.current = null;
-        const next = actions.reduce(cartReducer, loaded);
+        // Each queued operation is resolved against the stored cart, so only effective adds record a signal.
+        let next = loaded;
+        for (const op of ops) {
+          const r = applyOp(next, op);
+          next = r.next;
+          if (r.added) record('cart', r.added.genres);
+        }
         stateRef.current = next;
         setState(next);
       });
     return () => { cancelled = true; };
   }, []);
 
-  const dispatch = useCallback((a: CartAction) => {
-    pending.current?.push(a);
-    const next = cartReducer(stateRef.current, a);
-    stateRef.current = next;
-    setState(next);
-  }, []);
+  const run = useCallback((op: Op) => {
+    // Before the stored cart loads, the operation is queued (and shown optimistically) and its signal is decided at load.
+    pending.current?.push(op);
+    const r = applyOp(stateRef.current, op);
+    stateRef.current = r.next;
+    setState(r.next);
+    if (r.added && pending.current === null) record('cart', r.added.genres);
+  }, [record]);
 
   // Debounced save; skipped until the stored cart is loaded so it is never overwritten by an empty one.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,20 +105,11 @@ export function CartProvider({ children, store, now = Date.now }: { children: Re
     return () => { sub.remove(); flush(); };
   }, [flush]);
 
-  const add = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => {
-    const before = stateRef.current[String(game.appid)];
-    if (before && !before.deleted) return;
-    dispatch({ type: 'add', game, price, currency, now: now() });
-    record('cart', game.genres);
-  }, [dispatch, now, record]);
-  const remove = useCallback((appid: number) => dispatch({ type: 'remove', appid, now: now() }), [dispatch, now]);
-  const toggle = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => {
-    const cur = stateRef.current[String(game.appid)];
-    if (cur && !cur.deleted) remove(game.appid);
-    else add(game, price, currency);
-  }, [add, remove]);
-  const markCarried = useCallback((appid: number) => dispatch({ type: 'markCarried', appid, now: now() }), [dispatch, now]);
-  const replace = useCallback((s: CartState) => dispatch({ type: 'replace', state: s }), [dispatch]);
+  const add = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => run({ kind: 'add', game, price, currency, now: now() }), [run, now]);
+  const remove = useCallback((appid: number) => run({ kind: 'remove', appid, now: now() }), [run, now]);
+  const toggle = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => run({ kind: 'toggle', game, price, currency, now: now() }), [run, now]);
+  const markCarried = useCallback((appid: number) => run({ kind: 'markCarried', appid, now: now() }), [run, now]);
+  const replace = useCallback((st: CartState) => run({ kind: 'replace', state: st }), [run]);
 
   const value = useMemo<CartContextValue>(() => ({
     items: visibleItems(state),
