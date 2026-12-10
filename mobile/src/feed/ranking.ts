@@ -11,17 +11,25 @@ export interface BatchInput {
   cfg?: FeedConfig;
 }
 
-/** Fresh candidates first; older layers only top the pool up to n, oldest first. */
-function layeredPool(candidates: CatalogGame[], seen: number[], shown: number[], n: number): CatalogGame[] {
+interface Layers { fresh: CatalogGame[]; seen: CatalogGame[]; shown: CatalogGame[] }
+
+/** Fresh (neither seen nor shown), seen but not shown (oldest first), shown (oldest first). */
+function splitLayers(candidates: CatalogGame[], seen: number[], shown: number[]): Layers {
   const byId = new Map(candidates.map((g) => [g.appid, g]));
   const shownSet = new Set(shown);
   const seenSet = new Set(seen);
-  const fresh = candidates.filter((g) => !shownSet.has(g.appid) && !seenSet.has(g.appid));
-  if (fresh.length >= n) return fresh;
-  const pick = (ids: number[]) => ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
-  const seenLayer = pick(seen.filter((id) => !shownSet.has(id)));
-  const shownLayer = pick([...new Set(shown)]);
-  return [...fresh, ...seenLayer, ...shownLayer].slice(0, n);
+  const pick = (ids: number[]) => [...new Set(ids)].flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  return {
+    fresh: candidates.filter((g) => !shownSet.has(g.appid) && !seenSet.has(g.appid)),
+    seen: pick(seen.filter((id) => !shownSet.has(id))),
+    shown: pick(shown),
+  };
+}
+
+/** All fresh games if they cover `need`; otherwise topped up to `need` from older layers, oldest first. */
+function topUp(l: Layers, need: number): CatalogGame[] {
+  if (l.fresh.length >= need) return l.fresh;
+  return [...l.fresh, ...l.seen, ...l.shown].slice(0, Math.max(0, need));
 }
 
 /** Splits `total` by `shares` with the largest remainder method. */
@@ -65,22 +73,27 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
   const n = cfg.batchSize;
 
   const candidates = games.filter((g) => isEligible(g, prices, platform) && matchesFilter(g, filter, prices));
-  const pool = layeredPool(candidates, profile.seen, shown, n);
-  if (pool.length === 0) return [];
+  if (candidates.length === 0) return [];
+  const target = Math.min(n, candidates.length);
 
   const unreviewedSlots = Math.round(n * cfg.unreviewedShare);
   const exploreSlots = Math.round(n * cfg.exploreShare) - unreviewedSlots;
   const mainSlots = n - unreviewedSlots - exploreSlots;
 
   const taken = new Set<number>();
-  const take = (from: CatalogGame[], count: number): CatalogGame[] => {
-    const picked = shuffle(from.filter((g) => !taken.has(g.appid)), rng).slice(0, Math.max(0, count));
-    picked.forEach((g) => taken.add(g.appid));
-    return picked;
-  };
+  const untaken = (from: CatalogGame[]) => from.filter((g) => !taken.has(g.appid));
+  const keep = (picked: CatalogGame[]) => { picked.forEach((g) => taken.add(g.appid)); return picked; };
+  const take = (from: CatalogGame[], count: number) => keep(shuffle(untaken(from), rng).slice(0, Math.max(0, count)));
+  const takeInOrder = (from: CatalogGame[], count: number) => keep(untaken(from).slice(0, Math.max(0, count)));
 
-  const ok = pool.filter((g) => g.quality === 'ok');
-  const unreviewed = pool.filter((g) => g.quality === 'new-unreviewed');
+  // Unreviewed games only get their quota (fresh first, then oldest seen); beyond it they are a
+  // last resort, so recycled ok games are preferred over flooding the feed with unreviewed ones.
+  const okLayers = splitLayers(candidates.filter((g) => g.quality === 'ok'), profile.seen, shown);
+  const unLayers = splitLayers(candidates.filter((g) => g.quality === 'new-unreviewed'), profile.seen, shown);
+  const quotaPool = [...shuffle(unLayers.fresh, rng), ...unLayers.seen];
+  const quota = Math.min(unreviewedSlots, quotaPool.length);
+  const ok = topUp(okLayers, target - quota);
+  const lastResort = [...shuffle(unLayers.fresh, rng), ...unLayers.seen, ...unLayers.shown];
   let main: CatalogGame[];
   let explore: CatalogGame[] = [];
 
@@ -103,14 +116,13 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
     explore.push(...take(ok, exploreSlots - explore.length));
   }
 
-  const unreviewedPicks = take(unreviewed, unreviewedSlots);
+  const unreviewedPicks = takeInOrder(quotaPool, quota);
   unreviewedPicks.push(...take(ok, unreviewedSlots - unreviewedPicks.length));
   const special = [...explore, ...unreviewedPicks];
 
   // Whatever is still short (small pools) is topped up with any ok game left, then unreviewed.
-  const target = Math.min(n, pool.length);
   main.push(...take(ok, target - main.length - special.length));
-  main.push(...take(unreviewed, target - main.length - special.length));
+  main.push(...takeInOrder(lastResort, target - main.length - special.length));
 
   const batch = interleave(shuffle(main, rng), shuffle(special, rng));
   const last = shown[shown.length - 1];
