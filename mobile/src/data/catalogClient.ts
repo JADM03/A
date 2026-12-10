@@ -10,6 +10,9 @@ export interface KeyValueStore {
 export interface CatalogData { catalog: Catalog; prices: RegionPrices; region: RegionCode; fromCache: boolean }
 export class CatalogFormatError extends Error {}
 
+/** A request (response and body) that takes longer than this is aborted and treated as a failure. */
+export const FETCH_TIMEOUT_MS = 20_000;
+
 const CATALOG_KEY = 'catalog:v1';
 const pricesKey = (region: RegionCode) => `prices:v1:${region}`;
 
@@ -47,22 +50,46 @@ export async function loadCached(store: KeyValueStore, region: RegionCode): Prom
   return null;
 }
 
+interface JsonResponse { ok: boolean; status: number; body: unknown }
+
+/** GETs a JSON file; aborts the request and rejects if it has not fully arrived within `timeoutMs`. */
+async function getJson(fetchFn: typeof fetch, url: string, timeoutMs: number): Promise<JsonResponse> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`${url}: timed out after ${timeoutMs} ms`));
+    }, timeoutMs);
+  });
+  const request = (async (): Promise<JsonResponse> => {
+    const res = await fetchFn(url, { signal: controller.signal });
+    return { ok: res.ok, status: res.status, body: res.ok ? await res.json() : undefined };
+  })();
+  try {
+    return await Promise.race([request, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchFresh(
   fetchFn: typeof fetch, store: KeyValueStore, region: RegionCode, baseUrl: string = DATA_BASE_URL,
+  timeoutMs: number = FETCH_TIMEOUT_MS,
 ): Promise<CatalogData> {
-  const catalogRes = await fetchFn(`${baseUrl}/catalog.json`);
+  const catalogRes = await getJson(fetchFn, `${baseUrl}/catalog.json`, timeoutMs);
   if (!catalogRes.ok) throw new Error(`catalog.json: HTTP ${catalogRes.status}`);
-  const catalog = await catalogRes.json();
+  const catalog = catalogRes.body;
   if (!isCatalog(catalog)) throw new CatalogFormatError('Unsupported catalog format');
 
   let actual = region;
-  let pricesRes = await fetchFn(`${baseUrl}/prices/${region}.json`);
+  let pricesRes = await getJson(fetchFn, `${baseUrl}/prices/${region}.json`, timeoutMs);
   if (!pricesRes.ok && region !== 'us') {
     actual = 'us';
-    pricesRes = await fetchFn(`${baseUrl}/prices/us.json`);
+    pricesRes = await getJson(fetchFn, `${baseUrl}/prices/us.json`, timeoutMs);
   }
   if (!pricesRes.ok) throw new Error(`prices/${actual}.json: HTTP ${pricesRes.status}`);
-  const prices = await pricesRes.json();
+  const prices = pricesRes.body;
   if (!isPrices(prices)) throw new CatalogFormatError('Unsupported prices format');
 
   try {

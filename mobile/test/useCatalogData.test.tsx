@@ -40,3 +40,15 @@ test('region change resets to loading and loads the new region', async () => {
   await waitFor(() => expect(result.current.status).toBe('ready'));
   expect(result.current.status === 'ready' && result.current.data.region).toBe('us');
 });
+test('a first launch whose request never answers ends in the error state after the timeout', async () => {
+  jest.useFakeTimers();
+  try {
+    const fetchFn = (() => new Promise<Response>(() => {})) as typeof fetch;
+    const { result } = await renderHook(() => useCatalogData('es', { fetchFn, store: memoryStore() }));
+    expect(result.current.status).toBe('loading');
+    await act(async () => { await jest.advanceTimersByTimeAsync(20_000); });
+    expect(result.current.status).toBe('error');
+  } finally {
+    jest.useRealTimers();
+  }
+});

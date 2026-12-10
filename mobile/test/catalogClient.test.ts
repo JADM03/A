@@ -29,3 +29,38 @@ test('cache write failure still returns fresh data and leaves no partial cache',
   expect(await store.getItem('catalog:v1')).toBeNull();
   expect(await store.getItem('prices:v1:es')).toBeNull();
 });
+test('a request that never answers is aborted after 20 s and surfaces as an error', async () => {
+  jest.useFakeTimers();
+  try {
+    const signals: AbortSignal[] = [];
+    const hanging = ((_url: string, init?: RequestInit) => {
+      signals.push(init!.signal!);
+      return new Promise<Response>(() => {});
+    }) as typeof fetch;
+    const result = fetchFresh(hanging, memoryStore(), 'es');
+    const settled = jest.fn();
+    result.catch(settled);
+    await jest.advanceTimersByTimeAsync(19_999);
+    expect(settled).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    await expect(result).rejects.toThrow(/timed out/);
+    expect(signals[0].aborted).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+test('the timeout is injectable and cleared once the response arrives', async () => {
+  jest.useFakeTimers();
+  try {
+    const d = await fetchFresh(fakeFetch({ '/catalog.json': catalog, '/prices/es.json': pricesEs }), memoryStore(), 'es', undefined, 50);
+    expect(d.region).toBe('es');
+    expect(jest.getTimerCount()).toBe(0);
+    const slow = ((_url: string) => new Promise<Response>(() => {})) as typeof fetch;
+    const result = fetchFresh(slow, memoryStore(), 'es', undefined, 50);
+    result.catch(() => {});
+    await jest.advanceTimersByTimeAsync(50);
+    await expect(result).rejects.toThrow(/timed out/);
+  } finally {
+    jest.useRealTimers();
+  }
+});
