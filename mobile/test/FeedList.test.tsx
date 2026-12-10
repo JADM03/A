@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderWithSettings as render } from './helpers';
 import { Image } from 'expo-image';
 import * as expoVideo from 'expo-video';
 import { ScrollView } from 'react-native';

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithSettings as render } from './helpers';
 import { FilterBar } from '../src/components/FilterBar';
-import { copy } from '../src/copy';
+import { en as copy } from '../src/i18n/strings';
 
 test('FilterBar calls onSelect with the pressed chip', async () => {
   const onSelect = jest.fn();

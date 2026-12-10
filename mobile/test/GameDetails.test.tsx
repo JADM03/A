@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithSettings as render } from './helpers';
 import type { RegionPrices } from '@shared/catalog';
 import GameDetails from '../app/game/[appid]';
-import { copy } from '../src/copy';
+import { en as copy } from '../src/i18n/strings';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { game, fakeFetch, memoryStore } from './helpers';
 

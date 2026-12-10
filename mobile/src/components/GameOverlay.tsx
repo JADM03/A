@@ -3,8 +3,8 @@ import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { copy } from '../copy';
 import { formatMoney } from '../format';
+import { useCopy } from '../settings/SettingsProvider';
 
 interface Props {
   game: CatalogGame;
@@ -18,6 +18,7 @@ const MAX_GENRES = 3;
 
 /** Price line shared by the feed overlay and the details screen. */
 export function PriceLine({ game, price, currency, size = 'md' }: { game: CatalogGame; price?: PriceEntry; currency: string; size?: 'md' | 'lg' }) {
+  const copy = useCopy();
   const big = size === 'lg' ? styles.big : null;
   if (game.comingSoon) return <Text style={[styles.price, big]}>{copy.comingSoon}</Text>;
   if (game.isFree) return <Text style={[styles.price, big]}>{copy.free}</Text>;
@@ -34,6 +35,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
 
 export function GameOverlay({ game, price, currency, muted, onInfo }: Props) {
   const insets = useSafeAreaInsets();
+  const copy = useCopy();
   return (
     <View style={[StyleSheet.absoluteFill, styles.passThrough]}>
       <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.gradient} />

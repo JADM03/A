@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderWithSettings as render } from './helpers';
 import * as expoVideo from 'expo-video';
 import { TrailerItem } from '../src/components/TrailerItem';
-import { copy } from '../src/copy';
+import { en as copy } from '../src/i18n/strings';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { catalog, prices } from './fixtures';
 

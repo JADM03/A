@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { copy } from '../copy';
+import { useCopy } from '../settings/SettingsProvider';
 
 export function ErrorState({ onRetry }: { onRetry(): void }) {
+  const copy = useCopy();
   return (
     <View style={styles.container}>
       <Text style={styles.message}>{copy.loadError}</Text>

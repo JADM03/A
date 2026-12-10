@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithSettings as render } from './helpers';
 import { GameOverlay } from '../src/components/GameOverlay';
 import { game } from './helpers';
 

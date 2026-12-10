@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderWithSettings as render } from './helpers';
 import { Platform } from 'react-native';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import Index from '../app/index';
-import { copy } from '../src/copy';
+import { en as copy } from '../src/i18n/strings';
 import type { KeyValueStore } from '../src/data/catalogClient';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';

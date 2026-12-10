@@ -5,14 +5,15 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorState } from '../../src/components/ErrorState';
 import { PriceLine } from '../../src/components/GameOverlay';
-import { copy } from '../../src/copy';
 import { useCatalog } from '../../src/data/CatalogDataProvider';
+import { useCopy } from '../../src/settings/SettingsProvider';
 
 export default function GameDetails() {
   const { appid } = useLocalSearchParams<{ appid: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const catalog = useCatalog();
+  const copy = useCopy();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const backButton = (

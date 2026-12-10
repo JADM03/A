@@ -117,3 +117,20 @@ export function authWrapper(svc: AuthService) {
     return React.createElement(AuthProvider, { service: svc, children });
   };
 }
+
+import type { Settings } from '../src/settings/settings';
+
+export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false };
+
+/** render() inside a SettingsProvider that starts in English and never touches real storage. */
+export function renderWithSettings(ui: React.ReactElement, options?: Parameters<typeof import('@testing-library/react-native').render>[1]) {
+  const { render } = require('@testing-library/react-native') as typeof import('@testing-library/react-native');
+  const { SettingsProvider } = require('../src/settings/SettingsProvider') as typeof import('../src/settings/SettingsProvider');
+  const React = require('react') as typeof import('react');
+  return render(ui, {
+    ...options,
+    wrapper: function SettingsWrapper({ children }: { children: React.ReactNode }) {
+      return React.createElement(SettingsProvider, { initial: enSettings, store: memoryStore(), children });
+    },
+  });
+}

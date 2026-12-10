@@ -2,9 +2,9 @@ import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { copy } from '../copy';
 import { pickSource, type Platform } from '../feed/eligibility';
 import type { ViewTracker } from '../feed/viewTracker';
+import { useCopy } from '../settings/SettingsProvider';
 import { GameOverlay } from './GameOverlay';
 import { TrailerPlayer } from './TrailerPlayer';
 
@@ -23,6 +23,7 @@ export interface TrailerItemProps {
 }
 
 function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, onToggleMute, onInfo, tracker, platform }: TrailerItemProps) {
+  const copy = useCopy();
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
   const [failedId, setFailedId] = useState<number | null>(null);

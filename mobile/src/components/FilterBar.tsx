@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
-import { copy } from '../copy';
 import { filterKey, type FeedFilter } from '../feed/filters';
+import { useCopy } from '../settings/SettingsProvider';
 
 interface Props {
   chips: FeedFilter[];
@@ -8,10 +8,10 @@ interface Props {
   onSelect(f: FeedFilter): void;
 }
 
-const labelFor = (f: FeedFilter) => (f.kind === 'genre' ? f.genre : copy.chips[f.kind]);
-
 /** Horizontal row of filter chips; the selected one is highlighted. */
 export function FilterBar({ chips, selected, onSelect }: Props) {
+  const copy = useCopy();
+  const labelFor = (f: FeedFilter) => (f.kind === 'genre' ? f.genre : copy.chips[f.kind]);
   const selectedKey = filterKey(selected);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} keyboardShouldPersistTaps="handled">
