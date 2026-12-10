@@ -25,7 +25,7 @@ GameFeed usa Firebase para guardar el carrito y los ajustes de cada persona en l
 ## 4. Crear la base de datos
 
 1. Entra en **Compilación → Firestore Database** y pulsa **Crear base de datos**.
-2. Elige una ubicación europea: `eur3 (Europe)` o `europe-west`. Después no se puede cambiar.
+2. Si te deja elegir, usa una ubicación europea: `eur3 (Europe)` o `europe-west`. Después no se puede cambiar. Si aparece ya fijada (por ejemplo `nam5`, Estados Unidos), acéptala: la app funciona igual y solo añade unos milisegundos a la sincronización del carrito, que ocurre en segundo plano.
 3. Elige el **modo producción** y pulsa **Habilitar**.
 
 ## 5. Publicar las reglas de seguridad
