@@ -8,12 +8,11 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - **Plan 1 de 4 — Ingesta de Steam:** [docs/plans/2026-12-01-ingesta-steam.md](docs/plans/2026-12-01-ingesta-steam.md)
 - Planes pendientes: 2 — feed, filtros y personalización · 3 — carrito, usuarios, región, idioma y "Llevar a Steam" · 4 — notificaciones y distribución.
 
-## Estado (2026-12-01)
+## Estado (2026-12-10)
 
 - [x] Diseño definido y aprobado.
-- [x] Plan 1 escrito.
-- [x] Ingesta de Steam implementada en la rama `ingesta` (pendiente de unir a `main`).
-- [ ] Activar GitHub Pages sobre la rama `data` y lanzar el workflow por primera vez.
+- [x] Plan 1 — ingesta de Steam: implementada, en `main` y publicando datos cada 6 horas en GitHub Pages.
+- [ ] Plan 2 — feed, filtros y personalización.
 
 ## Puesta en marcha
 
