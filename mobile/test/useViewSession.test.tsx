@@ -87,7 +87,7 @@ function setupFiltered(initial: CatalogGame[]) {
   return { ...s, hook };
 }
 
-test('a filter change scores the current view, goes back to index 0 and starts the new list', async () => {
+test('a filter change discards the current view, goes back to index 0 and starts the new list', async () => {
   const s = setupFiltered(items);
   const { result } = await s.hook();
   await act(async () => result.current.onActiveChange(2));
@@ -95,8 +95,9 @@ test('a filter change scores the current view, goes back to index 0 and starts t
   s.clock.advance(10000); s.tracker.progress(1);
 
   await act(async () => result.current.changeFilter([items[1], items[0]]));
-  expect(s.record.mock.calls).toEqual([['complete', ['Puzzle']]]);
-  expect(s.markSeen.mock.calls).toEqual([[3]]);
+  // The view was cut short by the user's filter choice, not by the game: it is not scored.
+  expect(s.record).not.toHaveBeenCalled();
+  expect(s.markSeen).not.toHaveBeenCalled();
   expect(result.current.active).toBe(0);
   expect(s.tracker.currentAppid).toBe(2);
 });
@@ -106,7 +107,9 @@ test('a filter change restarts tracking even when the new list starts with the s
   const { result } = await s.hook();
   s.clock.advance(500);
   await act(async () => result.current.changeFilter([...items]));
-  expect(s.record.mock.calls).toEqual([['skip', ['Action']]]);
+  // Leaving within 2 s because of a chip tap is not a skip.
+  expect(s.record).not.toHaveBeenCalled();
+  expect(s.markSeen).not.toHaveBeenCalled();
   expect(s.tracker.currentAppid).toBe(1);
   // The new view of the same game is measured from scratch.
   expect(s.tracker.finish()?.stats.dwellMs).toBe(0);
@@ -119,5 +122,6 @@ test('a filter with no matches stops measuring until items come back', async () 
   expect(s.tracker.currentAppid).toBeNull();
   await act(async () => result.current.changeFilter(items));
   expect(s.tracker.currentAppid).toBe(1);
-  expect(s.record).toHaveBeenCalledTimes(1); // only the view finished by the first change
+  expect(s.record).not.toHaveBeenCalled();
+  expect(s.markSeen).not.toHaveBeenCalled();
 });

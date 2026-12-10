@@ -15,7 +15,11 @@ interface Args {
 interface ViewSession {
   active: number;
   onActiveChange(index: number): void;
-  /** Call together with a change that replaces the list (a new filter): back to index 0, new view. */
+  /**
+   * Call together with a change that replaces the list (a new filter): back to index 0, new view.
+   * The interrupted view is discarded (no signals, not marked seen): the user left it to pick a
+   * filter, not because of the game.
+   */
   reset(): void;
 }
 
@@ -61,11 +65,16 @@ export function useViewSession({ tracker, items, paused, record, markSeen }: Arg
     setActive(next);
   }, [active, items, finishView, startView]);
 
+  const discardView = useCallback(() => {
+    tracker.finish();
+    viewing.current = null;
+  }, [tracker]);
+
   const reset = useCallback(() => {
-    finishView();
+    discardView();
     setActive(0);
     setGeneration((g) => g + 1);
-  }, [finishView]);
+  }, [discardView]);
 
   return { active, onActiveChange, reset };
 }

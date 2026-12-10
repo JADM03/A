@@ -52,7 +52,7 @@ function Feed({ data }: { data: CatalogData }) {
   const onSelectFilter = useCallback((next: FeedFilter) => {
     if (filterKey(next) === filterKey(filter)) return;
     if (next.kind === 'genre') record('filter', [next.genre]);
-    // Same update as the filter: the current view is scored and the new list starts at the top.
+    // Same update as the filter: the current view is discarded and the new list starts at the top.
     reset();
     setFilter(next);
   }, [filter, record, reset]);
