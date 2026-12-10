@@ -1,8 +1,8 @@
 import type { RegionCode } from '@shared/regions';
-import { getLocales } from 'expo-localization';
+import { getCalendars, getLocales } from 'expo-localization';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { KeyValueStore } from './catalogClient';
-import { defaultRegion } from './region';
+import { detectRegion } from './region';
 import { useCatalogData, type CatalogState } from './useCatalogData';
 
 type CatalogContextValue = CatalogState & { retry(): void };
@@ -14,8 +14,10 @@ export function CatalogDataProvider({ children, region, deps }: {
   region?: RegionCode;
   deps?: { fetchFn?: typeof fetch; store?: KeyValueStore };
 }) {
-  const [localeRegion] = useState(() => defaultRegion(getLocales()[0]?.regionCode));
-  const state = useCatalogData(region ?? localeRegion, deps);
+  const [deviceRegion] = useState(() =>
+    detectRegion({ timeZone: getCalendars()[0]?.timeZone, regionCode: getLocales()[0]?.regionCode }),
+  );
+  const state = useCatalogData(region ?? deviceRegion, deps);
   const { retry } = state;
   const data = state.status === 'ready' ? state.data : null;
   const error = state.status === 'error' ? state.error : null;
