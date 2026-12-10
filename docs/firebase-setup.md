@@ -38,7 +38,7 @@ Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`us
 
 ## 6. Pegar la configuración en la app
 
-Abre `mobile/src/firebase/config.ts` y sustituye los valores `REPLACE_...` por los del objeto que copiaste en el paso 2. Ejemplo:
+Abre `mobile/src/firebase/config.ts` y sustituye **solo los valores** `REPLACE_...` por los del objeto que copiaste en el paso 2. No borres `export` ni la última línea (`isFirebaseConfigured`): sin ellas la app cree que Firebase no está configurado y no deja registrarse. Ejemplo:
 
 ```ts
 export const firebaseConfig = {
