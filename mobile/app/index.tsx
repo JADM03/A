@@ -6,10 +6,11 @@ import { EmptyState } from '../src/components/EmptyState';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedList } from '../src/components/FeedList';
 import { FilterBar } from '../src/components/FilterBar';
+import { copy } from '../src/copy';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import { FEED_CONFIG } from '../src/feed/config';
-import type { Platform } from '../src/feed/eligibility';
+import { isEligible, type Platform } from '../src/feed/eligibility';
 import { buildChips, filterKey, type FeedFilter } from '../src/feed/filters';
 import { useProfile } from '../src/feed/ProfileProvider';
 import { usePlaybackPaused } from '../src/feed/useAppActive';
@@ -17,7 +18,6 @@ import { useFeed } from '../src/feed/useFeed';
 import { useViewSession } from '../src/feed/useViewSession';
 import { ViewTracker } from '../src/feed/viewTracker';
 
-const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
 
 export default function Index() {
   const catalog = useCatalog();
@@ -28,7 +28,14 @@ export default function Index() {
   return <Feed data={catalog.data} />;
 }
 
+/** Message for an empty feed: web without any playable trailer, the unfiltered feed, or a filter. */
+function emptyMessage(data: CatalogData, filter: FeedFilter, platform: Platform): string {
+  if (platform === 'web' && !data.catalog.games.some((g) => isEligible(g, data.prices, 'web'))) return copy.webPlaybackSoon;
+  return filter.kind === 'all' ? copy.noGames : copy.noMatches;
+}
+
 function Feed({ data }: { data: CatalogData }) {
+  const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile, record, markSeen } = useProfile();
@@ -74,7 +81,7 @@ function Feed({ data }: { data: CatalogData }) {
           listKey={filterKey(filter)}
         />
       ) : (
-        <EmptyState />
+        <EmptyState message={emptyMessage(data, filter, platform)} />
       )}
       <View style={[styles.filters, { top: insets.top }]}>
         <FilterBar chips={chips} selected={filter} onSelect={onSelectFilter} />

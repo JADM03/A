@@ -47,6 +47,6 @@ npx expo start
 ```
 
 - **Android / iOS:** escanea el código QR con la app Expo Go.
-- **Web:** pulsa `w` en la terminal de Expo (en web se reproducen los tráilers en MP4).
+- **Web:** pulsa `w` en la terminal de Expo. De momento los tráilers solo se reproducen en Android e iOS: la reproducción en web llega en una etapa posterior, así que en web el feed muestra un aviso en lugar de los vídeos.
 
 Tests, desde `mobile/`: `npx jest` (y `npx tsc --noEmit` para comprobar los tipos).

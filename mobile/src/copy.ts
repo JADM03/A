@@ -3,6 +3,8 @@ export const copy = {
   comingSoon: 'Coming soon',
   trailerUnavailable: 'Trailer unavailable',
   noMatches: 'No games match this filter',
+  noGames: 'No games available right now',
+  webPlaybackSoon: 'Web playback is coming soon. Open the app on Android or iOS with Expo Go.',
   loadError: 'Could not load games',
   retry: 'Retry',
   notFound: 'Game not found',

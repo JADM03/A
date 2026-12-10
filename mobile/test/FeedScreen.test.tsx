@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import Index from '../app/index';
 import { copy } from '../src/copy';
@@ -66,4 +67,31 @@ test('picking a genre chip counts as interest in that genre', async () => {
   await screen.unmount(); // flushes the pending profile save
   const saved = JSON.parse((await profileStore.getItem('profile:v1'))!);
   expect(saved.weights.RPG).toBe(0.5);
+});
+
+test('"For you" with nothing to show does not talk about a filter', async () => {
+  await renderFeedScreen({ catalog: [] });
+  expect(await screen.findByText(copy.noGames)).toBeTruthy();
+  expect(screen.queryByText(copy.noMatches)).toBeNull();
+});
+
+describe('on web', () => {
+  beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'web'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  test('a catalog with no web-playable trailer explains that web playback is coming, on every chip', async () => {
+    const hlsOnly = catalogWithoutUpcoming.map((g) => ({ ...g, trailer: { hls: g.trailer.hls, thumbnail: g.trailer.thumbnail } }));
+    await renderFeedScreen({ catalog: hlsOnly });
+    expect(await screen.findByText(copy.webPlaybackSoon)).toBeTruthy();
+    await fireEvent.press(screen.getByText('RPG'));
+    expect(screen.getByText(copy.webPlaybackSoon)).toBeTruthy();
+    expect(screen.queryByText(copy.noMatches)).toBeNull();
+  });
+
+  test('with web-playable trailers an empty filter still shows the filter message', async () => {
+    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
+    await fireEvent.press(await screen.findByText(copy.chips.upcoming));
+    expect(screen.getByText(copy.noMatches)).toBeTruthy();
+    expect(screen.queryByText(copy.webPlaybackSoon)).toBeNull();
+  });
 });

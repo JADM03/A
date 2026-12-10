@@ -1,10 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { copy } from '../copy';
-
-export function EmptyState() {
+export function EmptyState({ message }: { message: string }) {
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>{copy.noMatches}</Text>
+      <Text style={styles.text}>{message}</Text>
     </View>
   );
 }
