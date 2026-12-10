@@ -37,17 +37,6 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
 
   return (
     <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onToggleMute}>
-      {/* Landscape trailers are shown whole; a blurred, darkened copy of the cover fills the rest. */}
-      <Image
-        testID="backdrop"
-        source={{ uri: game.trailer.thumbnail }}
-        recyclingKey={game.trailer.thumbnail}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        blurRadius={BACKDROP_BLUR}
-        transition={0}
-      />
-      <View style={styles.backdropShade} />
       {mounted && !failed ? (
         <TrailerPlayer
           key={source}
@@ -66,7 +55,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
           source={{ uri: game.trailer.thumbnail }}
           recyclingKey={game.trailer.thumbnail}
           style={StyleSheet.absoluteFill}
-          contentFit="contain"
+          contentFit="cover"
           transition={0}
         />
       )}
@@ -88,11 +77,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
 
 export const TrailerItem = memo(TrailerItemImpl);
 
-const BACKDROP_BLUR = 25;
-
 const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: '#000', overflow: 'hidden' },
-  backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
   unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   unavailableText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });
