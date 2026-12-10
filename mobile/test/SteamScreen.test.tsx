@@ -79,7 +79,49 @@ test('Steam screen never passes injected JS, message handlers or cookie settings
   await renderSteam('10');
   const keys = Object.keys(mockWebViewProps ?? {});
   expect(keys.filter((k) => /inject|message|cookie|incognito|javascriptEnabled/i.test(k))).toEqual([]);
-  expect(mockWebViewProps?.originWhitelist).toEqual(['https://*']);
+  expect(mockWebViewProps?.originWhitelist).toEqual(['*']);
+});
+
+test("every request goes through the guard inside the library's own wrapper", async () => {
+  // The wrapper the WebView builds: a URL outside originWhitelist is opened with Linking before the guard runs.
+  const { createOnShouldStartLoadWithRequest } = jest.requireActual('react-native-webview/src/WebViewShared');
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const canOpen = jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+  try {
+    await renderSteam('10');
+    const loads: [boolean, string][] = [];
+    const handle = createOnShouldStartLoadWithRequest(
+      (shouldStart: boolean, url: string) => loads.push([shouldStart, url]),
+      mockWebViewProps?.originWhitelist,
+      mockWebViewProps?.onShouldStartLoadWithRequest,
+    );
+    const request = (url: string, isTopFrame: boolean) => handle({ nativeEvent: { url, isTopFrame, lockIdentifier: 1 } });
+    request('http://evil.com/frame', false);
+    request('intent://scan#Intent;end', false);
+    request('steam://run/10', true);
+    request('market://details?id=x', true);
+    request('tel:123', true);
+    request('about:blank', true);
+    request('http://evil.com', true);
+    request('https://store.steampowered.com/app/10/', true);
+    await Promise.resolve();
+    expect(loads).toEqual([
+      [true, 'http://evil.com/frame'],
+      [true, 'intent://scan#Intent;end'],
+      [false, 'steam://run/10'],
+      [false, 'market://details?id=x'],
+      [false, 'tel:123'],
+      [false, 'about:blank'],
+      [false, 'http://evil.com'],
+      [true, 'https://store.steampowered.com/app/10/'],
+    ]);
+    // Only the top-frame web page outside Steam is opened, and only by the guard.
+    expect(canOpen).not.toHaveBeenCalled();
+    expect(open.mock.calls).toEqual([['http://evil.com']]);
+  } finally {
+    open.mockRestore();
+    canOpen.mockRestore();
+  }
 });
 
 test('a navigation outside Steam is blocked and opened externally', async () => {

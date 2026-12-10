@@ -80,7 +80,9 @@ export default function SteamScreen() {
         <WebView
           style={styles.webview}
           source={{ uri: url }}
-          originWhitelist={['https://*']}
+          // The WebView opens any URL outside originWhitelist with Linking before calling the guard,
+          // so a narrower list (or the default http/https one) would let other schemes and frames skip it.
+          originWhitelist={['*']}
           onShouldStartLoadWithRequest={guardNavigation}
           setSupportMultipleWindows={false}
         />
