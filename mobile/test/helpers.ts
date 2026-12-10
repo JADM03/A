@@ -134,3 +134,9 @@ export function renderWithSettings(ui: React.ReactElement, options?: Parameters<
     },
   });
 }
+
+import type { CartItem } from '../src/cart/cart';
+
+export function item(appid: number, overrides: Partial<CartItem> = {}): CartItem {
+  return { appid, name: 'Game', headerImage: '', addedAt: 0, priceAtAdd: null, carriedAt: null, updatedAt: 0, deleted: false, ...overrides };
+}

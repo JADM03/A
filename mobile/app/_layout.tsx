@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '../src/auth/AuthProvider';
+import { CartProvider } from '../src/cart/CartProvider';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';
 import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider';
@@ -10,8 +11,10 @@ function RegionalApp() {
   return (
     <CatalogDataProvider region={settings.region}>
       <ProfileProvider>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }} />
+        <CartProvider>
+          <StatusBar style="light" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }} />
+        </CartProvider>
       </ProfileProvider>
     </CatalogDataProvider>
   );

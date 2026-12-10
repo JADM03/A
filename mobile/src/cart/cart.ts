@@ -1,0 +1,69 @@
+import type { CatalogGame, PriceEntry, RegionPrices } from '@shared/catalog';
+
+export interface PriceAtAdd { final: number; currency: string; formatted: string }
+export interface CartItem {
+  appid: number; name: string; headerImage: string;
+  addedAt: number; priceAtAdd: PriceAtAdd | null;
+  carriedAt: number | null;
+  updatedAt: number; deleted: boolean;
+}
+export type CartState = Record<string, CartItem>;
+export type CartAction =
+  | { type: 'add'; game: CatalogGame; price: PriceEntry | undefined; currency: string; now: number }
+  | { type: 'remove'; appid: number; now: number }
+  | { type: 'markCarried'; appid: number; now: number }
+  | { type: 'replace'; state: CartState };
+
+export function cartReducer(s: CartState, a: CartAction): CartState {
+  switch (a.type) {
+    case 'add': {
+      const key = String(a.game.appid);
+      const existing = s[key];
+      if (existing && !existing.deleted) return s;
+      const priceAtAdd: PriceAtAdd | null = a.price && !a.game.isFree && !a.game.comingSoon
+        ? { final: a.price.final, currency: a.currency, formatted: a.price.formatted }
+        : null;
+      return {
+        ...s,
+        [key]: {
+          appid: a.game.appid, name: a.game.name, headerImage: a.game.headerImage,
+          addedAt: a.now, priceAtAdd, carriedAt: null, updatedAt: a.now, deleted: false,
+        },
+      };
+    }
+    case 'remove': {
+      const key = String(a.appid);
+      const existing = s[key];
+      if (!existing || existing.deleted) return s;
+      return { ...s, [key]: { ...existing, deleted: true, updatedAt: a.now } };
+    }
+    case 'markCarried': {
+      const key = String(a.appid);
+      const existing = s[key];
+      if (!existing || existing.deleted) return s;
+      return { ...s, [key]: { ...existing, carriedAt: a.now, updatedAt: a.now } };
+    }
+    case 'replace':
+      return a.state;
+  }
+}
+
+export function visibleItems(s: CartState): CartItem[] {
+  return Object.values(s).filter((i) => !i.deleted).sort((a, b) => b.addedAt - a.addedAt);
+}
+
+export function cartCount(s: CartState): number {
+  return visibleItems(s).length;
+}
+
+export interface CartTotal { amount: number; currency: string; counted: number; excluded: number }
+
+export function estimateTotal(items: CartItem[], prices: RegionPrices): CartTotal {
+  let amount = 0;
+  let counted = 0;
+  for (const i of items) {
+    const p = prices.prices[String(i.appid)];
+    if (p) { amount += p.final; counted += 1; }
+  }
+  return { amount, currency: prices.currency, counted, excluded: items.length - counted };
+}
