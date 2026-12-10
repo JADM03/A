@@ -97,3 +97,52 @@ test('overlay shows the region price and the info button opens the game, without
   expect(props.onInfo).toHaveBeenCalledWith(onSale.appid);
   expect(props.onToggleMute).not.toHaveBeenCalled();
 });
+
+describe('fitting the screen', () => {
+  test('far items show the whole cover over a blurred backdrop', async () => {
+    await render(<TrailerItem {...props} mounted={false} active={false} />);
+    const backdrop = screen.getByTestId('backdrop');
+    expect(backdrop.props.contentFit).toBe('cover');
+    expect(backdrop.props.blurRadius).toBeGreaterThan(0);
+    expect(screen.getByTestId('thumbnail').props.contentFit).toBe('contain');
+  });
+  test('the video and its cover are shown whole, over the backdrop', async () => {
+    await render(<TrailerItem {...props} mounted active />);
+    expect(screen.getByTestId('backdrop')).toBeTruthy();
+    expect(screen.getByTestId('video-view').props.contentFit).toBe('contain');
+    expect(screen.getByTestId('thumbnail').props.contentFit).toBe('contain');
+  });
+});
+
+describe('loading indicator', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+
+  test('a slow active trailer shows a spinner after 600 ms, until its first frame', async () => {
+    await render(<TrailerItem {...props} mounted active />);
+    await wait(500);
+    expect(screen.queryByTestId('trailer-loading')).toBeNull();
+    await wait(100);
+    expect(screen.getByTestId('trailer-loading')).toBeTruthy();
+    await fireEvent(screen.getByTestId('video-view'), 'firstFrameRender');
+    expect(screen.queryByTestId('trailer-loading')).toBeNull();
+  });
+  test('a preloading neighbour never shows the spinner', async () => {
+    await render(<TrailerItem {...props} mounted active={false} />);
+    await wait(1000);
+    expect(screen.queryByTestId('trailer-loading')).toBeNull();
+  });
+  test('a frame before 600 ms means no spinner at all', async () => {
+    await render(<TrailerItem {...props} mounted active />);
+    await fireEvent(screen.getByTestId('video-view'), 'firstFrameRender');
+    await wait(1000);
+    expect(screen.queryByTestId('trailer-loading')).toBeNull();
+  });
+  test('an error hides the spinner', async () => {
+    await render(<TrailerItem {...props} mounted active />);
+    await wait(600);
+    await act(async () => emitStatus('error'));
+    expect(screen.queryByTestId('trailer-loading')).toBeNull();
+  });
+});
