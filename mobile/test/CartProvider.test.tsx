@@ -196,6 +196,67 @@ describe('sync with the remote cart', () => {
     expect(Object.keys(remote.data['user-2']).sort()).toEqual(['1', '9']);
   });
 
+  test('signing out of a registered account empties the cart and gives nothing to the next session', async () => {
+    const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1', 'c@d.co': 'secret2' } });
+    const remote = fakeCartRemote({ 'user-2': { '9': item(9, { updatedAt: 3 }) } });
+    const store = storedCart({ 1: item(1, { updatedAt: 1 }) });
+    const { result } = await renderHook(all, { wrapper: syncWrapper(auth, remote, store) });
+    await settle();
+    await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+    await settle();
+    expect(result.current.cart.items.map((i) => i.appid).sort()).toEqual([1, 9]);
+
+    await act(async () => { await result.current.auth.signOut(); });
+    await settle();
+    expect(result.current.auth.status === 'ready' && result.current.auth.user.uid).toBe('anon-3');
+    expect(result.current.cart.items).toEqual([]);
+    expect(await store.getItem('cart:v1')).toBe('{}');
+    expect(remote.pulls).toEqual(['anon-1', 'user-2', 'anon-3']);
+    expect(remote.data['anon-3']).toBeUndefined();
+
+    // Another account signed in later on this device does not receive the previous account's items.
+    await act(async () => { await result.current.auth.signIn('c@d.co', 'secret2'); });
+    await settle();
+    expect(result.current.cart.items).toEqual([]);
+    expect(remote.data['user-4']).toBeUndefined();
+    expect(Object.keys(remote.data['user-2']).sort()).toEqual(['1', '9']);
+  });
+
+  test('signing out of a registered account before the stored cart loads also empties it', async () => {
+    const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+    const remote = fakeCartRemote();
+    const inner = storedCart({ 1: item(1, { updatedAt: 1 }) });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const store: KeyValueStore = { ...inner, getItem: async (k) => { await gate; return inner.getItem(k); } };
+    const { result } = await renderHook(all, { wrapper: syncWrapper(auth, remote, store) });
+    await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+    await act(async () => { result.current.cart.add(game({ appid: 5 }), undefined, 'EUR'); });
+    await act(async () => { await result.current.auth.signOut(); });
+    await act(async () => { release(); });
+    await settle();
+    expect(result.current.auth.status === 'ready' && result.current.auth.user.uid).toBe('anon-3');
+    expect(result.current.cart.items).toEqual([]);
+    await act(async () => { jest.advanceTimersByTime(500); });
+    expect(await inner.getItem('cart:v1')).toBe('{}');
+    expect(remote.data['anon-3']).toBeUndefined();
+  });
+
+  test('registering the anonymous session keeps its cart', async () => {
+    const auth = fakeAuthService();
+    const remote = fakeCartRemote();
+    const store = storedCart({ 1: item(1, { updatedAt: 1 }) });
+    const { result } = await renderHook(all, { wrapper: syncWrapper(auth, remote, store) });
+    await settle();
+    await act(async () => { await result.current.auth.register('a@b.co', 'secret1'); });
+    await settle();
+    expect(result.current.auth.status === 'ready' && result.current.auth.user).toMatchObject({ uid: 'anon-1', anonymous: false });
+    expect(result.current.cart.items.map((i) => i.appid)).toEqual([1]);
+    await act(async () => { jest.advanceTimersByTime(500); });
+    expect(Object.keys(JSON.parse((await store.getItem('cart:v1')) ?? '{}'))).toEqual(['1']);
+    expect(Object.keys(remote.data['anon-1'])).toEqual(['1']);
+  });
+
   test('a sync started for a previous uid is discarded and nothing is pushed to it', async () => {
     const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
     const remote = fakeCartRemote({ 'anon-1': { '4': item(4, { updatedAt: 2 }) } });

@@ -3,7 +3,7 @@ import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { KeyValueStore } from '../data/catalogClient';
-import { useReadyUid } from '../auth/AuthProvider';
+import { useReadySession } from '../auth/AuthProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { isFirebaseConfigured } from '../firebase/config';
 import { cartCount, cartReducer, mergeCarts, sameCart, visibleItems, type CartItem, type CartState } from './cart';
@@ -63,7 +63,8 @@ interface Props {
 
 export function CartProvider({ children, store, now = Date.now, remote }: Props) {
   const { record } = useProfile();
-  const uid = useReadyUid();
+  const session = useReadySession();
+  const uid = session?.uid ?? null;
   const storeRef = useRef<KeyValueStore>(store ?? AsyncStorage);
   const [state, setState] = useState<CartState>({});
   const [loaded, setLoaded] = useState(false);
@@ -131,6 +132,27 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
         if (again.current) syncNow();
       });
   }, []);
+
+  // Leaving a registered account (signing out or switching) empties the cart on this device, so its items never
+  // reach the next session. Leaving an anonymous session keeps the cart, which then merges into the account.
+  // Runs before the sync below, so the new session starts from the empty cart.
+  const lastSession = useRef(session);
+  useEffect(() => {
+    if (session === null) return;
+    const prev = lastSession.current;
+    lastSession.current = session;
+    if (prev === null || prev.anonymous || prev.uid === session.uid) return;
+    if (pending.current !== null) {
+      // Not loaded yet: the stored cart and the queued actions belong to the previous account.
+      pending.current = [{ kind: 'replace', state: {} }];
+      return;
+    }
+    if (syncTimer.current !== null) { clearTimeout(syncTimer.current); syncTimer.current = null; }
+    if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
+    stateRef.current = {};
+    setState({});
+    saveCart(storeRef.current, {}).catch(() => {});
+  }, [session]);
 
   useEffect(() => {
     if (loaded && uid !== null) syncNow();

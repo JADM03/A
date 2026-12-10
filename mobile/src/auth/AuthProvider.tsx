@@ -91,6 +91,13 @@ export function useAuth(): AuthApi {
 
 /** The uid of the current session, or null when none is ready or there is no AuthProvider (nothing syncs then). */
 export function useReadyUid(): string | null {
+  return useReadySession()?.uid ?? null;
+}
+
+/** The current session's uid and whether it is anonymous, or null like useReadyUid. */
+export function useReadySession(): { uid: string; anonymous: boolean } | null {
   const auth = useContext(AuthContext);
-  return auth?.status === 'ready' ? auth.user.uid : null;
+  const uid = auth?.status === 'ready' ? auth.user.uid : null;
+  const anonymous = auth?.status === 'ready' ? auth.user.anonymous : false;
+  return useMemo(() => (uid === null ? null : { uid, anonymous }), [uid, anonymous]);
 }
