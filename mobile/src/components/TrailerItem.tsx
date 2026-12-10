@@ -29,7 +29,9 @@ function TrailerItemImpl({ game, height, mounted, active, muted, paused, onToggl
   // A failure is forgotten once the item leaves the preload window, so it gets another try later.
   useEffect(() => { if (!mounted) setFailedId(null); }, [mounted]);
   // Covers both an error while active and an item that had already failed while preloading.
-  useEffect(() => { if (active && failed) tracker.errored(); }, [active, failed, tracker]);
+  useEffect(() => {
+    if (active && failed && tracker.currentAppid === game.appid) tracker.errored();
+  }, [active, failed, tracker, game.appid]);
 
   return (
     <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onToggleMute}>

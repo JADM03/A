@@ -30,15 +30,20 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
 
   const live = useRef({ active, tracker, onError });
   live.current = { active, tracker, onError };
+  // `active` lags one commit behind the pager, which switches the tracker to the next game
+  // synchronously; checking the measured appid keeps late events off the new view.
+  const measuring = () => live.current.active && live.current.tracker.currentAppid === appid;
+  const measuringRef = useRef(measuring);
+  measuringRef.current = measuring;
 
   useEffect(() => {
     const subs = [
       player.addListener('timeUpdate', ({ currentTime }) => {
-        if (live.current.active && player.duration > 0) live.current.tracker.progress(currentTime / player.duration);
+        if (measuringRef.current() && player.duration > 0) live.current.tracker.progress(currentTime / player.duration);
       }),
       // Emitted on every loop as well (loop = true), which is what counts replays.
       player.addListener('playToEnd', () => {
-        if (live.current.active) live.current.tracker.ended();
+        if (measuringRef.current()) live.current.tracker.ended();
       }),
       player.addListener('statusChange', ({ status }) => {
         if (status === 'error') live.current.onError();

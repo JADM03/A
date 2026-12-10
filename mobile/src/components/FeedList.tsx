@@ -3,6 +3,7 @@ import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { Platform } from '../feed/eligibility';
+import { activeIndexFor, isMounted } from '../feed/pager';
 import type { ViewTracker } from '../feed/viewTracker';
 import { TrailerItem } from './TrailerItem';
 
@@ -26,9 +27,8 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
   const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
 
   const settle = useCallback((offsetY: number) => {
-    if (height <= 0 || items.length === 0) return;
-    const index = Math.min(items.length - 1, Math.max(0, Math.round(offsetY / height)));
-    onActiveChange(index);
+    const index = activeIndexFor(offsetY, height, items.length);
+    if (index !== null) onActiveChange(index);
   }, [height, items.length, onActiveChange]);
 
   const onMomentumScrollEnd = useCallback(
@@ -50,7 +50,7 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
       game={item}
       prices={prices}
       height={height}
-      mounted={Math.abs(index - active) <= 1}
+      mounted={isMounted(index, active)}
       active={index === active}
       muted={muted}
       paused={paused}

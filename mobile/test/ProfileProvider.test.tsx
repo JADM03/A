@@ -1,18 +1,21 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import type { KeyValueStore } from '../src/data/catalogClient';
 import { ProfileProvider, useProfile } from '../src/feed/ProfileProvider';
 import { applySignal, emptyProfile } from '../src/feed/profile';
-import { memoryStore } from './helpers';
+import { fakeAppState, memoryStore } from './helpers';
 
-beforeEach(() => jest.useFakeTimers());
-afterEach(() => jest.useRealTimers());
+let app: ReturnType<typeof fakeAppState>;
+beforeEach(() => { jest.useFakeTimers(); app = fakeAppState(); });
+afterEach(() => { app.restore(); jest.useRealTimers(); });
+
+const wrapperFor = (store: KeyValueStore) => ({ children }: { children: ReactNode }) => <ProfileProvider store={store}>{children}</ProfileProvider>;
 
 test('loads the stored profile, keeps signals recorded before it loaded and saves with a 1 s debounce', async () => {
   const stored = applySignal(emptyProfile(), 'complete', ['RPG']);
   const store = memoryStore({ 'profile:v1': JSON.stringify(stored) });
   const setItem = jest.spyOn(store, 'setItem');
-  const wrapper = ({ children }: { children: ReactNode }) => <ProfileProvider store={store}>{children}</ProfileProvider>;
-  const { result } = await renderHook(() => useProfile(), { wrapper });
+  const { result } = await renderHook(() => useProfile(), { wrapper: wrapperFor(store) });
 
   await act(async () => { result.current.record('skip', ['Action']); });
   await act(async () => { await Promise.resolve(); });
@@ -24,4 +27,41 @@ test('loads the stored profile, keeps signals recorded before it loaded and save
   await act(async () => { jest.advanceTimersByTime(200); });
   expect(setItem).toHaveBeenCalledTimes(1);
   expect(JSON.parse(setItem.mock.calls[0][1])).toMatchObject({ weights: { RPG: 1, Action: -0.5 }, signalCount: 2, seen: [42] });
+});
+
+test('never saves before the stored profile has loaded, even on background', async () => {
+  let resolveLoad: (v: string | null) => void = () => {};
+  const setItem = jest.fn(async () => {});
+  const store: KeyValueStore = {
+    getItem: () => new Promise<string | null>((r) => { resolveLoad = r; }),
+    setItem, removeItem: async () => {},
+  };
+  const { result } = await renderHook(() => useProfile(), { wrapper: wrapperFor(store) });
+  await act(async () => { result.current.record('complete', ['RPG']); });
+  await act(async () => { jest.advanceTimersByTime(5000); });
+  await act(async () => app.emit('background'));
+  expect(setItem).not.toHaveBeenCalled();
+
+  await act(async () => { resolveLoad(JSON.stringify(applySignal(emptyProfile(), 'cart', ['Action']))); });
+  await act(async () => { jest.advanceTimersByTime(1100); });
+  expect(setItem).toHaveBeenCalledTimes(1);
+  expect(JSON.parse((setItem.mock.calls[0] as unknown as [string, string])[1]).weights).toEqual({ Action: 3, RPG: 1 });
+});
+
+test('a pending save is flushed immediately when the app leaves the foreground', async () => {
+  const store = memoryStore();
+  const setItem = jest.spyOn(store, 'setItem');
+  const { result } = await renderHook(() => useProfile(), { wrapper: wrapperFor(store) });
+  await act(async () => { await Promise.resolve(); });
+  await act(async () => { jest.advanceTimersByTime(1100); });
+  setItem.mockClear();
+
+  await act(async () => { result.current.record('complete', ['RPG']); });
+  await act(async () => app.emit('background'));
+  expect(setItem).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(setItem.mock.calls[0][1]).weights).toEqual({ RPG: 1 });
+
+  // Nothing left pending: the debounce timer was cleared and coming back does not save again.
+  await act(async () => { app.emit('active'); jest.advanceTimersByTime(2000); });
+  expect(setItem).toHaveBeenCalledTimes(1);
 });

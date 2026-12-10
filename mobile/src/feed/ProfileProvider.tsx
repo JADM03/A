@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import type { KeyValueStore } from '../data/catalogClient';
 import { applySignal, emptyProfile, markSeen as markSeenIn, type Profile, type SignalKind } from './profile';
 import { loadProfile, saveProfile } from './profileStore';
@@ -41,21 +42,26 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
   }, []);
 
   // Debounced save; skipped until the stored profile is loaded so it is never overwritten by an empty one.
-  const dirty = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(profile);
   latest.current = profile;
+  const flush = useCallback(() => {
+    if (timer.current === null) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    saveProfile(storeRef.current, latest.current).catch(() => {});
+  }, []);
   useEffect(() => {
     if (pending.current !== null) return;
-    dirty.current = true;
-    const t = setTimeout(() => {
-      dirty.current = false;
-      saveProfile(storeRef.current, latest.current).catch(() => {});
-    }, SAVE_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [profile]);
-  useEffect(() => () => {
-    if (dirty.current) saveProfile(storeRef.current, latest.current).catch(() => {});
-  }, []);
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, SAVE_DEBOUNCE_MS);
+  }, [profile, flush]);
+  // JS timers may never fire once the app is backgrounded (iOS suspends it, Android may kill it),
+  // so a pending save is written right away when the app leaves the foreground, and on unmount.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') flush(); });
+    return () => { sub.remove(); flush(); };
+  }, [flush]);
 
   const record = useCallback((kind: SignalKind, genres: string[]) => update((p) => applySignal(p, kind, genres)), [update]);
   const markSeen = useCallback((appid: number) => update((p) => markSeenIn(p, appid)), [update]);

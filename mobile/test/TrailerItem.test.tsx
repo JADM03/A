@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as expoVideo from 'expo-video';
 import { TrailerItem } from '../src/components/TrailerItem';
 import { copy } from '../src/copy';
-import type { ViewTracker } from '../src/feed/viewTracker';
+import { ViewTracker } from '../src/feed/viewTracker';
 import { catalog, prices } from './fixtures';
 
 // expo-video resolves to mobile/__mocks__/expo-video.tsx automatically (no jest.mock call needed).
@@ -12,7 +12,7 @@ const { emitStatus, players, resetPlayers } = expoVideo as unknown as typeof imp
 function makeProps() {
   const tracker = {
     start: jest.fn(), progress: jest.fn(), ended: jest.fn(), errored: jest.fn(),
-    pause: jest.fn(), resume: jest.fn(), finish: jest.fn(),
+    pause: jest.fn(), resume: jest.fn(), finish: jest.fn(), currentAppid: catalog[0].appid as number | null,
   };
   return {
     game: catalog[0], prices, height: 800, mounted: true, active: true, muted: true, paused: false,
@@ -73,4 +73,17 @@ test('leaving the preload window releases the player', async () => {
   await screen.rerender(<TrailerItem {...props} mounted={false} active={false} />);
   expect(player.release).toHaveBeenCalled();
   expect(screen.queryByTestId('video-view')).toBeNull();
+});
+test('events from the outgoing player are not credited to the view that replaced it', async () => {
+  const [a, b] = [catalog[0], catalog[1]];
+  const tracker = new ViewTracker(() => 0);
+  tracker.start(a.appid);
+  await render(<TrailerItem {...props} game={a} tracker={tracker} mounted active />);
+  const [playerA] = players;
+  playerA.duration = 40;
+  // The pager switches the tracker to B before React commits A's active={false}.
+  tracker.finish();
+  tracker.start(b.appid);
+  await act(async () => { playerA.emit('timeUpdate', { currentTime: 39 }); playerA.emit('playToEnd'); emitStatus('error', playerA); });
+  expect(tracker.finish()).toEqual({ appid: b.appid, stats: { dwellMs: 0, maxProgress: 0, endedCount: 0, errored: false } });
 });

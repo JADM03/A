@@ -9,6 +9,11 @@ export class ViewTracker {
 
   constructor(private readonly now: () => number = Date.now) {}
 
+  /** The appid being measured, or null. Players check it so late events never reach another game's view. */
+  get currentAppid(): number | null {
+    return this.view?.appid ?? null;
+  }
+
   /** Starts measuring `appid`; an unfinished previous view is discarded (call `finish` first). */
   start(appid: number): void {
     this.view = {

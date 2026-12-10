@@ -38,3 +38,18 @@ export function prices(map: Record<number, PriceEntry>, currency = 'EUR'): Regio
     prices: Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v])),
   };
 }
+
+/** Captures AppState 'change' listeners so tests can simulate the app going to background and back. */
+export function fakeAppState() {
+  const { AppState } = require('react-native') as typeof import('react-native');
+  const listeners = new Set<(s: string) => void>();
+  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, fn: (s: string) => void) => {
+    listeners.add(fn);
+    return { remove: () => { listeners.delete(fn); } };
+  }) as unknown as typeof AppState.addEventListener);
+  return {
+    emit: (state: 'active' | 'background' | 'inactive') => listeners.forEach((fn) => fn(state)),
+    listenerCount: () => listeners.size,
+    restore: () => spy.mockRestore(),
+  };
+}

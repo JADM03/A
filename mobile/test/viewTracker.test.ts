@@ -20,3 +20,11 @@ test('start discards the previous view', () => {
   tr.start(1); tr.progress(0.8); t = 3000; tr.start(2); t = 3500;
   expect(tr.finish()).toEqual({ appid: 2, stats: { dwellMs: 500, maxProgress: 0, endedCount: 0, errored: false } });
 });
+test('currentAppid names the view being measured', () => {
+  const tr = new ViewTracker(() => 0);
+  expect(tr.currentAppid).toBeNull();
+  tr.start(9);
+  expect(tr.currentAppid).toBe(9);
+  tr.finish();
+  expect(tr.currentAppid).toBeNull();
+});

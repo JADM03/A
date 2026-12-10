@@ -1,7 +1,6 @@
-import type { CatalogGame } from '@shared/catalog';
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform as RNPlatform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Platform as RNPlatform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FeedList } from '../src/components/FeedList';
 import { copy } from '../src/copy';
 import type { CatalogData } from '../src/data/catalogClient';
@@ -10,8 +9,9 @@ import { FEED_CONFIG } from '../src/feed/config';
 import type { Platform } from '../src/feed/eligibility';
 import type { FeedFilter } from '../src/feed/filters';
 import { useProfile } from '../src/feed/ProfileProvider';
-import { signalsForView } from '../src/feed/signals';
+import { usePlaybackPaused } from '../src/feed/useAppActive';
 import { useFeed } from '../src/feed/useFeed';
+import { useViewSession } from '../src/feed/useViewSession';
 import { ViewTracker } from '../src/feed/viewTracker';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
@@ -35,54 +35,15 @@ export default function Index() {
   return <Feed data={catalog.data} />;
 }
 
-function useAppActive(): boolean {
-  const [active, setActive] = useState(AppState.currentState === 'active');
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
-    return () => sub.remove();
-  }, []);
-  return active;
-}
-
 function Feed({ data }: { data: CatalogData }) {
   const { profile, record, markSeen } = useProfile();
   const { items, loadMore } = useFeed({ data, profile, filter: ALL, platform });
-  const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const [tracker] = useState(() => new ViewTracker());
-
-  const appActive = useAppActive();
-  const focused = useIsFocused();
-  const paused = !appActive || !focused;
-  useEffect(() => { if (paused) tracker.pause(); else tracker.resume(); }, [paused, tracker]);
-
-  // The game whose view the tracker is measuring.
-  const viewing = useRef<CatalogGame | null>(null);
-  const startView = useCallback((game: CatalogGame) => {
-    viewing.current = game;
-    tracker.start(game.appid);
-  }, [tracker]);
+  const paused = usePlaybackPaused(useIsFocused());
+  const { active, onActiveChange } = useViewSession({ tracker, items, paused, record, markSeen });
 
   const hasItems = items.length > 0;
-  useEffect(() => {
-    if (hasItems && viewing.current === null) startView(items[0]);
-    // Only when items first appear.
-  }, [hasItems]);
-
-  // Runs in the scroll handler (not an effect) so the new view is started before the newly
-  // active item's own effects report anything to the tracker.
-  const onActiveChange = useCallback((next: number) => {
-    if (next === active || !items[next]) return;
-    const done = tracker.finish();
-    const game = viewing.current;
-    if (done && game && done.appid === game.appid) {
-      for (const kind of signalsForView(done.stats)) record(kind, game.genres);
-      markSeen(done.appid);
-    }
-    startView(items[next]);
-    setActive(next);
-  }, [active, items, tracker, record, markSeen, startView]);
-
   useEffect(() => {
     if (hasItems && active >= items.length - FEED_CONFIG.loadMoreThreshold) loadMore();
   }, [active, hasItems, items.length, loadMore]);
