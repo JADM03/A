@@ -4,3 +4,5 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default,
 );
+// FlashList's own jest setup: gives the list a measured size so it renders its cells.
+require('@shopify/flash-list/jestSetup');

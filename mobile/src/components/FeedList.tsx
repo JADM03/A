@@ -1,6 +1,7 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
-import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
+import { Image } from 'expo-image';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { Platform } from '../feed/eligibility';
 import { activeIndexFor, alignedPageFor, isMounted } from '../feed/pager';
@@ -18,11 +19,13 @@ interface Props {
   onActiveChange(index: number): void;
   onToggleMute(): void;
   onInfo(appid: number): void;
-  /** A new key remounts the list at the top (used when the filter replaces the items). */
+  /** A new key scrolls the list back to the top (used when the filter replaces the items). */
   listKey: string;
 }
 
 const WEB_SETTLE_MS = 150;
+/** Covers fetched ahead of the active item (itself included), so they show instantly. */
+const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
 export function FeedList({ items, prices, platform, active, muted, paused, tracker, onActiveChange, onToggleMute, onInfo, listKey }: Props) {
@@ -55,6 +58,27 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
     [activate, height, items.length],
   );
 
+  // The list stays mounted when the filter replaces the items (remounting it destroyed every
+  // cell and player at once and left the screen black); it only jumps back to the top.
+  const listRef = useRef<FlashListRef<CatalogGame>>(null);
+  const shownKey = useRef(listKey);
+  useLayoutEffect(() => {
+    if (shownKey.current === listKey) return;
+    shownKey.current = listKey;
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [listKey]);
+
+  // Each URL is prefetched once; covers of a new list or batch are then ready before their cells.
+  const prefetched = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = items.slice(active, active + PREFETCH_AHEAD)
+      .map((g) => g.trailer.thumbnail)
+      .filter((url) => !prefetched.current.has(url));
+    if (urls.length === 0) return;
+    urls.forEach((url) => prefetched.current.add(url));
+    Image.prefetch(urls).catch(() => {});
+  }, [items, active]);
+
   // react-native-web has no momentum events: settle once scrolling has been idle for a moment.
   const webTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Also dropped when the list is replaced, so a stale offset never settles on the new list.
@@ -85,7 +109,7 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
     <View style={styles.container} onLayout={onLayout} testID="feed-list">
       {height > 0 && (
         <FlashList
-          key={listKey}
+          ref={listRef}
           testID="feed-pager"
           data={items}
           renderItem={renderItem}
