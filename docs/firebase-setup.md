@@ -1,0 +1,58 @@
+# Configurar Firebase para GameFeed
+
+GameFeed usa Firebase para guardar el carrito y los ajustes de cada persona en la nube. Mientras no completes esta guía, la app funciona igual, pero solo en el dispositivo (sin sincronización). Todo cabe en el plan gratuito (Spark).
+
+## 1. Crear el proyecto
+
+1. Entra en <https://console.firebase.google.com> con tu cuenta de Google.
+2. Pulsa **Crear un proyecto** y ponle un nombre (por ejemplo `gamefeed`).
+3. Cuando pregunte por Google Analytics, **desactívalo** y pulsa **Crear proyecto**.
+4. No hace falta cambiar de plan: se queda en **Spark** (gratuito). No añadas tarjeta.
+
+## 2. Añadir una app Web
+
+1. En la página principal del proyecto pulsa el icono **Web** (`</>`).
+2. Escribe un apodo (por ejemplo `gamefeed-mobile`). No marques Firebase Hosting.
+3. Pulsa **Registrar app**. Verás un bloque de código con `const firebaseConfig = { ... }`.
+4. Copia ese objeto (apiKey, authDomain, projectId, etc.). Lo usarás en el paso 6.
+
+## 3. Activar el inicio de sesión
+
+1. En el menú izquierdo entra en **Compilación → Authentication** y pulsa **Comenzar**.
+2. En la pestaña **Sign-in method** activa el proveedor **Anónimo** y guarda.
+3. Activa también **Correo electrónico/contraseña** (solo la primera opción, no el enlace por correo) y guarda.
+
+## 4. Crear la base de datos
+
+1. Entra en **Compilación → Firestore Database** y pulsa **Crear base de datos**.
+2. Elige una ubicación europea: `eur3 (Europe)` o `europe-west`. Después no se puede cambiar.
+3. Elige el **modo producción** y pulsa **Habilitar**.
+
+## 5. Publicar las reglas de seguridad
+
+1. En Firestore entra en la pestaña **Reglas**.
+2. Borra lo que haya y pega el contenido completo del archivo `firebase/firestore.rules` de este repositorio.
+3. Pulsa **Publicar**.
+
+Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}` y su carrito) y validan los tipos básicos de lo que se guarda.
+
+## 6. Pegar la configuración en la app
+
+Abre `mobile/src/firebase/config.ts` y sustituye los valores `REPLACE_...` por los del objeto que copiaste en el paso 2. Ejemplo:
+
+```ts
+export const firebaseConfig = {
+  apiKey: 'AIza...',
+  authDomain: 'gamefeed-xxxxx.firebaseapp.com',
+  projectId: 'gamefeed-xxxxx',
+  storageBucket: 'gamefeed-xxxxx.firebasestorage.app',
+  messagingSenderId: '1234567890',
+  appId: '1:1234567890:web:abcdef',
+};
+```
+
+En cuanto la `apiKey` ya no empiece por `REPLACE`, la app activa la sincronización. Reinicia con `npx expo start`.
+
+## Nota sobre la apiKey
+
+La `apiKey` de una app Web de Firebase **no es secreta**: solo identifica tu proyecto y es normal que vaya dentro de la app. La seguridad de tus datos la dan las **reglas de Firestore** del paso 5, no esa clave.

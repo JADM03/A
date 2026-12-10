@@ -1,0 +1,77 @@
+import { getFirebase } from '../firebase/app';
+
+export interface AuthUser { uid: string; email: string | null; anonymous: boolean }
+export type AuthErrorCode = 'email-in-use' | 'invalid-email' | 'weak-password' | 'wrong-credentials' | 'network' | 'unknown';
+
+export class AuthError extends Error {
+  constructor(public code: AuthErrorCode) {
+    super(code);
+    this.name = 'AuthError';
+  }
+}
+
+export interface AuthService {
+  onChange(cb: (user: AuthUser | null) => void): () => void;
+  signInAnonymously(): Promise<void>;
+  linkEmail(email: string, password: string): Promise<void>;
+  signInEmail(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+  sendPasswordReset(email: string): Promise<void>;
+}
+
+export function mapFirebaseError(e: unknown): AuthError {
+  if (e instanceof AuthError) return e;
+  const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
+  switch (code) {
+    case 'auth/email-already-in-use':
+    case 'auth/credential-already-in-use':
+      return new AuthError('email-in-use');
+    case 'auth/invalid-email':
+      return new AuthError('invalid-email');
+    case 'auth/weak-password':
+      return new AuthError('weak-password');
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+    case 'auth/user-not-found':
+      return new AuthError('wrong-credentials');
+    case 'auth/network-request-failed':
+      return new AuthError('network');
+    default:
+      return new AuthError('unknown');
+  }
+}
+
+async function wrap<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw mapFirebaseError(e);
+  }
+}
+
+const toUser = (u: { uid: string; email: string | null; isAnonymous: boolean }): AuthUser =>
+  ({ uid: u.uid, email: u.email, anonymous: u.isAnonymous });
+
+/** Real adapter. Firebase is only loaded when a method runs. */
+export function firebaseAuthService(): AuthService {
+  const fb = () => require('firebase/auth') as typeof import('firebase/auth');
+  const extra = new Set<(user: AuthUser | null) => void>();
+  return {
+    onChange(cb) {
+      extra.add(cb);
+      const off = fb().onAuthStateChanged(getFirebase().auth, (u) => cb(u ? toUser(u) : null));
+      return () => { extra.delete(cb); off(); };
+    },
+    signInAnonymously: () => wrap(async () => { await fb().signInAnonymously(getFirebase().auth); }),
+    linkEmail: (email, password) => wrap(async () => {
+      const user = getFirebase().auth.currentUser;
+      if (!user) throw new AuthError('unknown');
+      const result = await fb().linkWithCredential(user, fb().EmailAuthProvider.credential(email, password));
+      // Linking keeps the uid and does not trigger onAuthStateChanged, so listeners are told here.
+      extra.forEach((cb) => cb(toUser(result.user)));
+    }),
+    signInEmail: (email, password) => wrap(async () => { await fb().signInWithEmailAndPassword(getFirebase().auth, email, password); }),
+    signOut: () => wrap(() => fb().signOut(getFirebase().auth)),
+    sendPasswordReset: (email) => wrap(() => fb().sendPasswordResetEmail(getFirebase().auth, email)),
+  };
+}

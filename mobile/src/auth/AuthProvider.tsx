@@ -1,0 +1,89 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useAppActive } from '../feed/useAppActive';
+import { isFirebaseConfigured } from '../firebase/config';
+import { AuthError, firebaseAuthService, type AuthService, type AuthUser } from './authService';
+
+export type AuthState = { status: 'starting' } | { status: 'offline' } | { status: 'ready'; user: AuthUser };
+
+export type AuthApi = AuthState & {
+  register(email: string, password: string): Promise<void>;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+  resetPassword(email: string): Promise<void>;
+  retry(): void;
+};
+
+const AuthContext = createContext<AuthApi | null>(null);
+
+interface Props {
+  /** Defaults to the real Firebase adapter, created lazily and only when no service is passed. */
+  service?: AuthService;
+  /** Defaults to isFirebaseConfigured. When false (and no service) the app stays offline. */
+  enabled?: boolean;
+  children: ReactNode;
+}
+
+export function AuthProvider({ service, enabled = isFirebaseConfigured, children }: Props) {
+  const usable = enabled || service !== undefined;
+  const [state, setState] = useState<AuthState>({ status: usable ? 'starting' : 'offline' });
+  const svcRef = useRef<AuthService | null>(null);
+  if (usable && svcRef.current === null) svcRef.current = service ?? firebaseAuthService();
+  const svc = usable ? svcRef.current : null;
+  const userRef = useRef<AuthUser | null>(null);
+  const active = useAppActive();
+  const wasActive = useRef(active);
+
+  const startAnonymous = useCallback(async () => {
+    if (!svc) return;
+    try {
+      await svc.signInAnonymously();
+    } catch {
+      if (userRef.current === null) setState({ status: 'offline' });
+    }
+  }, [svc]);
+
+  useEffect(() => {
+    if (!svc) return;
+    return svc.onChange((user) => {
+      userRef.current = user;
+      if (user) setState({ status: 'ready', user });
+      else void startAnonymous();
+    });
+  }, [svc, startAnonymous]);
+
+  const status = state.status;
+  const retry = useCallback(() => {
+    if (!svc) return;
+    setState((s) => (s.status === 'offline' ? { status: 'starting' } : s));
+    void startAnonymous();
+  }, [svc, startAnonymous]);
+
+  // Coming back to the foreground while offline tries again.
+  useEffect(() => {
+    if (active && !wasActive.current && status === 'offline') retry();
+    wasActive.current = active;
+  }, [active, status, retry]);
+
+  const api = useMemo<AuthApi>(() => {
+    const need = (): AuthService => {
+      if (!svc) throw new AuthError('network');
+      return svc;
+    };
+    return {
+      ...state,
+      register: async (email, password) => need().linkEmail(email, password),
+      signIn: async (email, password) => need().signInEmail(email, password),
+      signOut: async () => need().signOut(),
+      resetPassword: async (email) => need().sendPasswordReset(email),
+      retry,
+    };
+  }, [state, svc, retry]);
+
+  return <AuthContext.Provider value={api}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthApi {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
