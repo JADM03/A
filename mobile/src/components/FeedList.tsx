@@ -17,12 +17,15 @@ interface Props {
   tracker: ViewTracker;
   onActiveChange(index: number): void;
   onToggleMute(): void;
+  onInfo(appid: number): void;
+  /** A new key remounts the list at the top (used when the filter replaces the items). */
+  listKey: string;
 }
 
 const WEB_SETTLE_MS = 150;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
-export function FeedList({ items, prices, platform, active, muted, paused, tracker, onActiveChange, onToggleMute }: Props) {
+export function FeedList({ items, prices, platform, active, muted, paused, tracker, onActiveChange, onToggleMute, onInfo, listKey }: Props) {
   const [height, setHeight] = useState(0);
   const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
 
@@ -38,7 +41,8 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
 
   // react-native-web has no momentum events: settle once scrolling has been idle for a moment.
   const webTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (webTimer.current) clearTimeout(webTimer.current); }, []);
+  // Also dropped when the list is replaced, so a stale offset never settles on the new list.
+  useEffect(() => () => { if (webTimer.current) clearTimeout(webTimer.current); }, [listKey]);
   const onWebScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     if (webTimer.current) clearTimeout(webTimer.current);
@@ -55,15 +59,17 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
       muted={muted}
       paused={paused}
       onToggleMute={onToggleMute}
+      onInfo={onInfo}
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, onToggleMute, tracker, platform]);
+  ), [prices, height, active, muted, paused, onToggleMute, onInfo, tracker, platform]);
 
   return (
     <View style={styles.container} onLayout={onLayout}>
       {height > 0 && (
         <FlashList
+          key={listKey}
           data={items}
           renderItem={renderItem}
           keyExtractor={keyFor}

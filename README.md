@@ -13,7 +13,7 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 
 - [x] Diseño definido y aprobado.
 - [x] Plan 1 — ingesta de Steam: implementada, en `main` y publicando datos cada 6 horas en GitHub Pages.
-- [ ] Plan 2 — feed, filtros y personalización.
+- [x] Plan 2 — feed, filtros y personalización: app Expo en `mobile/` con feed vertical de tráilers, filtros por categoría, personalización en el dispositivo y ficha ampliada.
 
 ## Puesta en marcha
 
@@ -33,3 +33,20 @@ Un workflow de GitHub Actions (`.github/workflows/ingest.yml`) ejecuta la ingest
 - Precios por región: `https://jadm03.github.io/A/public/prices/<cc>.json` (por ejemplo `es.json`)
 
 Para ejecutar la ingesta en local, desde `ingest/`: `npx tsx src/main.ts --data <directorio> [--limit N]`.
+
+## App (`mobile/`)
+
+App Expo (React Native + TypeScript) con el feed de tráilers. Descarga el catálogo y los precios de la región del dispositivo desde GitHub Pages, los guarda para usarlos sin conexión y personaliza el feed según lo que ves (el perfil se guarda solo en el dispositivo).
+
+Para ejecutarla (requiere Node.js 22 LTS):
+
+```powershell
+cd mobile
+npm install
+npx expo start
+```
+
+- **Android / iOS:** escanea el código QR con la app Expo Go.
+- **Web:** pulsa `w` en la terminal de Expo (en web se reproducen los tráilers en MP4).
+
+Tests, desde `mobile/`: `npx jest` (y `npx tsc --noEmit` para comprobar los tipos).

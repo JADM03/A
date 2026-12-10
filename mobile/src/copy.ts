@@ -1,5 +1,15 @@
 export const copy = {
+  free: 'Free to play',
+  comingSoon: 'Coming soon',
   trailerUnavailable: 'Trailer unavailable',
-  loadError: "Couldn't load the feed",
+  noMatches: 'No games match this filter',
+  loadError: 'Could not load games',
   retry: 'Retry',
+  notFound: 'Game not found',
+  back: 'Back',
+  gameDetails: 'Game details',
+  soundOn: 'Sound on',
+  soundOff: 'Sound off',
+  reviews: (n: number) => `${n} reviews`,
+  chips: { all: 'For you', sale: 'On sale', new: 'New', upcoming: 'Coming soon' },
 };

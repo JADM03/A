@@ -12,12 +12,21 @@ interface Args {
   markSeen(appid: number): void;
 }
 
+interface ViewSession {
+  active: number;
+  onActiveChange(index: number): void;
+  /** Call together with a change that replaces the list (a new filter): back to index 0, new view. */
+  reset(): void;
+}
+
 /**
  * Owns the active index and the view being measured. Changing the active item finishes the
  * current view, turns it into profile signals and marks it seen, then starts the next view.
  */
-export function useViewSession({ tracker, items, paused, record, markSeen }: Args): { active: number; onActiveChange(index: number): void } {
+export function useViewSession({ tracker, items, paused, record, markSeen }: Args): ViewSession {
   const [active, setActive] = useState(0);
+  // Bumped by reset() so the first item of the new list is started even if it is the same game.
+  const [generation, setGeneration] = useState(0);
 
   useEffect(() => { if (paused) tracker.pause(); else tracker.resume(); }, [paused, tracker]);
 
@@ -28,24 +37,35 @@ export function useViewSession({ tracker, items, paused, record, markSeen }: Arg
     tracker.start(game.appid);
   }, [tracker]);
 
+  const finishView = useCallback(() => {
+    const done = tracker.finish();
+    const game = viewing.current;
+    viewing.current = null;
+    if (done && game && done.appid === game.appid) {
+      for (const kind of signalsForView(done.stats)) record(kind, game.genres);
+      markSeen(done.appid);
+    }
+  }, [tracker, record, markSeen]);
+
   const first = items[0];
   useEffect(() => {
     if (first && viewing.current === null) startView(first);
-  }, [first, startView]);
+  }, [first, generation, startView]);
 
   // Called from the scroll handler (not an effect) so the new view is started before the newly
   // active item's own effects report anything to the tracker.
   const onActiveChange = useCallback((next: number) => {
     if (next === active || !items[next]) return;
-    const done = tracker.finish();
-    const game = viewing.current;
-    if (done && game && done.appid === game.appid) {
-      for (const kind of signalsForView(done.stats)) record(kind, game.genres);
-      markSeen(done.appid);
-    }
+    finishView();
     startView(items[next]);
     setActive(next);
-  }, [active, items, tracker, record, markSeen, startView]);
+  }, [active, items, finishView, startView]);
 
-  return { active, onActiveChange };
+  const reset = useCallback(() => {
+    finishView();
+    setActive(0);
+    setGeneration((g) => g + 1);
+  }, [finishView]);
+
+  return { active, onActiveChange, reset };
 }

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { copy } from '../copy';
 import { pickSource, type Platform } from '../feed/eligibility';
 import type { ViewTracker } from '../feed/viewTracker';
+import { GameOverlay } from './GameOverlay';
 import { TrailerPlayer } from './TrailerPlayer';
 
 export interface TrailerItemProps {
@@ -16,11 +17,12 @@ export interface TrailerItemProps {
   muted: boolean;
   paused: boolean;
   onToggleMute(): void;
+  onInfo(appid: number): void;
   tracker: ViewTracker;
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, height, mounted, active, muted, paused, onToggleMute, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, onToggleMute, onInfo, tracker, platform }: TrailerItemProps) {
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
   const [failedId, setFailedId] = useState<number | null>(null);
@@ -62,6 +64,13 @@ function TrailerItemImpl({ game, height, mounted, active, muted, paused, onToggl
           <Text style={styles.unavailableText}>{copy.trailerUnavailable}</Text>
         </View>
       )}
+      <GameOverlay
+        game={game}
+        price={prices.prices[String(game.appid)]}
+        currency={prices.currency}
+        muted={muted}
+        onInfo={() => onInfo(game.appid)}
+      />
     </Pressable>
   );
 }

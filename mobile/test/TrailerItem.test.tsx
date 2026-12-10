@@ -16,7 +16,7 @@ function makeProps() {
   };
   return {
     game: catalog[0], prices, height: 800, mounted: true, active: true, muted: true, paused: false,
-    onToggleMute: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
+    onToggleMute: jest.fn(), onInfo: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
   };
 }
 let props = makeProps();
@@ -86,4 +86,14 @@ test('events from the outgoing player are not credited to the view that replaced
   tracker.start(b.appid);
   await act(async () => { playerA.emit('timeUpdate', { currentTime: 39 }); playerA.emit('playToEnd'); emitStatus('error', playerA); });
   expect(tracker.finish()).toEqual({ appid: b.appid, stats: { dwellMs: 0, maxProgress: 0, endedCount: 0, errored: false } });
+});
+test('overlay shows the region price and the info button opens the game, without toggling the sound', async () => {
+  const onSale = catalog.find((g) => g.groups.includes('sale'))!;
+  await render(<TrailerItem {...props} game={onSale} />);
+  expect(screen.getByText(onSale.name)).toBeTruthy();
+  expect(screen.getByText(prices.prices[String(onSale.appid)].formatted)).toBeTruthy();
+  expect(screen.getByText('-50%')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText(copy.gameDetails));
+  expect(props.onInfo).toHaveBeenCalledWith(onSale.appid);
+  expect(props.onToggleMute).not.toHaveBeenCalled();
 });

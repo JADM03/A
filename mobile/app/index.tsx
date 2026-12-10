@@ -1,13 +1,16 @@
-import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform as RNPlatform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useIsFocused, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Platform as RNPlatform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EmptyState } from '../src/components/EmptyState';
+import { ErrorState } from '../src/components/ErrorState';
 import { FeedList } from '../src/components/FeedList';
-import { copy } from '../src/copy';
+import { FilterBar } from '../src/components/FilterBar';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import { FEED_CONFIG } from '../src/feed/config';
 import type { Platform } from '../src/feed/eligibility';
-import type { FeedFilter } from '../src/feed/filters';
+import { buildChips, filterKey, type FeedFilter } from '../src/feed/filters';
 import { useProfile } from '../src/feed/ProfileProvider';
 import { usePlaybackPaused } from '../src/feed/useAppActive';
 import { useFeed } from '../src/feed/useFeed';
@@ -15,33 +18,28 @@ import { useViewSession } from '../src/feed/useViewSession';
 import { ViewTracker } from '../src/feed/viewTracker';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
-const ALL: FeedFilter = { kind: 'all' };
 
 export default function Index() {
   const catalog = useCatalog();
   if (catalog.status === 'loading') {
     return <View style={styles.center}><ActivityIndicator color="#fff" size="large" /></View>;
   }
-  if (catalog.status === 'error') {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.message}>{copy.loadError}</Text>
-        <Pressable style={styles.button} onPress={catalog.retry}>
-          <Text style={styles.buttonText}>{copy.retry}</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  if (catalog.status === 'error') return <ErrorState onRetry={catalog.retry} />;
   return <Feed data={catalog.data} />;
 }
 
 function Feed({ data }: { data: CatalogData }) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { profile, record, markSeen } = useProfile();
-  const { items, loadMore } = useFeed({ data, profile, filter: ALL, platform });
+  const [filter, setFilter] = useState<FeedFilter>({ kind: 'all' });
+  const { items, loadMore } = useFeed({ data, profile, filter, platform });
   const [muted, setMuted] = useState(true);
   const [tracker] = useState(() => new ViewTracker());
+  // Opening the details screen blurs this one, which pauses playback and dwell time.
   const paused = usePlaybackPaused(useIsFocused());
-  const { active, onActiveChange } = useViewSession({ tracker, items, paused, record, markSeen });
+  const { active, onActiveChange, reset } = useViewSession({ tracker, items, paused, record, markSeen });
+  const chips = useMemo(() => buildChips(data.catalog.games), [data.catalog.games]);
 
   const hasItems = items.length > 0;
   useEffect(() => {
@@ -49,25 +47,44 @@ function Feed({ data }: { data: CatalogData }) {
   }, [active, hasItems, items.length, loadMore]);
 
   const onToggleMute = useCallback(() => setMuted((m) => !m), []);
+  const onInfo = useCallback((appid: number) => router.push(`/game/${appid}`), [router]);
+
+  const onSelectFilter = useCallback((next: FeedFilter) => {
+    if (filterKey(next) === filterKey(filter)) return;
+    if (next.kind === 'genre') record('filter', [next.genre]);
+    // Same update as the filter: the current view is scored and the new list starts at the top.
+    reset();
+    setFilter(next);
+  }, [filter, record, reset]);
 
   return (
-    <FeedList
-      items={items}
-      prices={data.prices}
-      platform={platform}
-      active={active}
-      muted={muted}
-      paused={paused}
-      tracker={tracker}
-      onActiveChange={onActiveChange}
-      onToggleMute={onToggleMute}
-    />
+    <View style={styles.container}>
+      {hasItems ? (
+        <FeedList
+          items={items}
+          prices={data.prices}
+          platform={platform}
+          active={active}
+          muted={muted}
+          paused={paused}
+          tracker={tracker}
+          onActiveChange={onActiveChange}
+          onToggleMute={onToggleMute}
+          onInfo={onInfo}
+          listKey={filterKey(filter)}
+        />
+      ) : (
+        <EmptyState />
+      )}
+      <View style={[styles.filters, { top: insets.top }]}>
+        <FilterBar chips={chips} selected={filter} onSelect={onSelectFilter} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', padding: 24 },
-  message: { color: '#fff', fontSize: 16, textAlign: 'center', marginBottom: 16 },
-  button: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, backgroundColor: '#fff' },
-  buttonText: { color: '#000', fontSize: 15, fontWeight: '600' },
+  container: { flex: 1, backgroundColor: '#000' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
+  filters: { position: 'absolute', left: 0, right: 0 },
 });
