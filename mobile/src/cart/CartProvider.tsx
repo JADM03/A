@@ -3,11 +3,16 @@ import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { KeyValueStore } from '../data/catalogClient';
+import { useReadyUid } from '../auth/AuthProvider';
 import { useProfile } from '../feed/ProfileProvider';
-import { cartCount, cartReducer, visibleItems, type CartItem, type CartState } from './cart';
+import { isFirebaseConfigured } from '../firebase/config';
+import { cartCount, cartReducer, mergeCarts, sameCart, visibleItems, type CartItem, type CartState } from './cart';
+import { firestoreCartRemote, type CartRemote } from './cartRemote';
+import { syncCart } from './cartSync';
 import { loadCart, saveCart } from './cartStore';
 
 const SAVE_DEBOUNCE_MS = 500;
+const SYNC_DEBOUNCE_MS = 2000;
 
 interface CartContextValue {
   items: CartItem[];
@@ -48,10 +53,20 @@ function applyOp(s: CartState, op: Op): { next: CartState; added: CatalogGame | 
   }
 }
 
-export function CartProvider({ children, store, now = Date.now }: { children: ReactNode; store?: KeyValueStore; now?: () => number }) {
+interface Props {
+  children: ReactNode;
+  store?: KeyValueStore;
+  now?: () => number;
+  /** Defaults to Firestore, created only when Firebase is configured and a session is ready. */
+  remote?: CartRemote;
+}
+
+export function CartProvider({ children, store, now = Date.now, remote }: Props) {
   const { record } = useProfile();
+  const uid = useReadyUid();
   const storeRef = useRef<KeyValueStore>(store ?? AsyncStorage);
   const [state, setState] = useState<CartState>({});
+  const [loaded, setLoaded] = useState(false);
   // Actions made before the stored cart has loaded are replayed on top of it.
   const pending = useRef<Op[] | null>([]);
   // Synchronous mirror of the state, so an add can tell whether it is effective.
@@ -74,9 +89,59 @@ export function CartProvider({ children, store, now = Date.now }: { children: Re
         }
         stateRef.current = next;
         setState(next);
+        setLoaded(true);
       });
     return () => { cancelled = true; };
   }, []);
+
+  // --- Sync with the remote cart (only with a ready session and a remote) ---
+  const uidRef = useRef(uid);
+  uidRef.current = uid;
+  const remoteRef = useRef<CartRemote | null>(remote ?? null);
+  if (remoteRef.current === null && uid !== null && isFirebaseConfigured) remoteRef.current = firestoreCartRemote();
+  const syncing = useRef(false);
+  const again = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  const syncNow = useCallback(function syncNow() {
+    const u = uidRef.current;
+    const r = remoteRef.current;
+    if (u === null || r === null || pending.current !== null || !alive.current) return;
+    // Never two at once: a trigger during a sync repeats it when it finishes.
+    if (syncing.current) { again.current = true; return; }
+    syncing.current = true;
+    again.current = false;
+    syncCart(u, stateRef.current, { remote: r, isCurrent: () => uidRef.current === u })
+      .then((merged) => {
+        // A result for a uid that is no longer current is discarded.
+        if (!alive.current || uidRef.current !== u) return;
+        // Merged against the latest state, so local changes made during the sync are kept.
+        const next = mergeCarts(stateRef.current, merged).merged;
+        if (sameCart(next, stateRef.current)) return;
+        stateRef.current = next;
+        setState(next);
+      })
+      .catch(() => {})
+      .finally(() => {
+        syncing.current = false;
+        if (again.current) syncNow();
+      });
+  }, []);
+
+  useEffect(() => {
+    if (loaded && uid !== null) syncNow();
+  }, [loaded, uid, syncNow]);
+
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleSync = useCallback(() => {
+    if (syncTimer.current !== null) clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => { syncTimer.current = null; syncNow(); }, SYNC_DEBOUNCE_MS);
+  }, [syncNow]);
+  useEffect(() => () => { if (syncTimer.current !== null) clearTimeout(syncTimer.current); }, []);
 
   const run = useCallback((op: Op) => {
     // Before the stored cart loads, the operation is queued (and shown optimistically) and its signal is decided at load.
@@ -85,7 +150,8 @@ export function CartProvider({ children, store, now = Date.now }: { children: Re
     stateRef.current = r.next;
     setState(r.next);
     if (r.added && pending.current === null) record('cart', r.added.genres);
-  }, [record]);
+    if (pending.current === null) scheduleSync();
+  }, [record, scheduleSync]);
 
   // Debounced save; skipped until the stored cart is loaded so it is never overwritten by an empty one.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -101,9 +167,9 @@ export function CartProvider({ children, store, now = Date.now }: { children: Re
     timer.current = setTimeout(flush, SAVE_DEBOUNCE_MS);
   }, [state, flush]);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') flush(); });
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') syncNow(); else flush(); });
     return () => { sub.remove(); flush(); };
-  }, [flush]);
+  }, [flush, syncNow]);
 
   const add = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => run({ kind: 'add', game, price, currency, now: now() }), [run, now]);
   const remove = useCallback((appid: number) => run({ kind: 'remove', appid, now: now() }), [run, now]);

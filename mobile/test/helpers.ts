@@ -140,3 +140,59 @@ import type { CartItem } from '../src/cart/cart';
 export function item(appid: number, overrides: Partial<CartItem> = {}): CartItem {
   return { appid, name: 'Game', headerImage: '', addedAt: 0, priceAtAdd: null, carriedAt: null, updatedAt: 0, deleted: false, ...overrides };
 }
+
+import type { CartState } from '../src/cart/cart';
+import type { CartRemote } from '../src/cart/cartRemote';
+
+export interface FakeCartRemote extends CartRemote {
+  /** Server-side carts by uid; push writes here. */
+  data: Record<string, CartState>;
+  /** Appids of each successful push, in order. */
+  pushed: number[][];
+  /** Uids of each pull, in order. */
+  pulls: string[];
+  settings: Array<{ uid: string; region: string; language: string }>;
+  /** When true every call rejects. */
+  fail: boolean;
+  /** When true every call never settles. */
+  hang: boolean;
+  /** Holds the next pulls until the returned function is called. */
+  pause(): () => void;
+}
+
+export function fakeCartRemote(initial: Record<string, CartState> = {}, opts: { fail?: boolean; hang?: boolean } = {}): FakeCartRemote {
+  let gate: Promise<void> | null = null;
+  const enter = async () => {
+    if (remote.hang) await new Promise<never>(() => {});
+    if (remote.fail) throw new Error('remote unavailable');
+  };
+  const remote: FakeCartRemote = {
+    data: Object.fromEntries(Object.entries(initial).map(([uid, cart]) => [uid, { ...cart }])),
+    pushed: [], pulls: [], settings: [],
+    fail: opts.fail ?? false,
+    hang: opts.hang ?? false,
+    pause() {
+      let release: () => void = () => {};
+      gate = new Promise<void>((r) => { release = () => { gate = null; r(); }; });
+      return release;
+    },
+    async pull(uid) {
+      remote.pulls.push(uid);
+      if (gate) await gate;
+      await enter();
+      return { ...(remote.data[uid] ?? {}) };
+    },
+    async push(uid, items) {
+      await enter();
+      const cart = { ...(remote.data[uid] ?? {}) };
+      for (const i of items) cart[String(i.appid)] = { ...i };
+      remote.data[uid] = cart;
+      remote.pushed.push(items.map((i) => i.appid));
+    },
+    async saveSettings(uid, s) {
+      await enter();
+      remote.settings.push({ uid, region: s.region, language: s.language });
+    },
+  };
+  return remote;
+}

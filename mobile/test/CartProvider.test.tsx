@@ -104,3 +104,123 @@ describe('actions made before the stored cart loads', () => {
     expect(result.current.cart.has(3)).toBe(true);
   });
 });
+
+describe('sync with the remote cart', () => {
+  const { AuthProvider, useAuth } = require('../src/auth/AuthProvider') as typeof import('../src/auth/AuthProvider');
+  const { fakeAuthService, fakeCartRemote } = require('./helpers') as typeof import('./helpers');
+  type Remote = ReturnType<typeof fakeCartRemote>;
+  type Auth = ReturnType<typeof fakeAuthService>;
+
+  const syncWrapper = (auth: Auth, remote: Remote, store: KeyValueStore = memoryStore(), profileStore: KeyValueStore = memoryStore()) =>
+    ({ children }: { children: ReactNode }) => (
+      <AuthProvider service={auth}>
+        <ProfileProvider store={profileStore}>
+          <CartProvider store={store} remote={remote} now={() => 7}>{children}</CartProvider>
+        </ProfileProvider>
+      </AuthProvider>
+    );
+  const all = () => ({ cart: useCart(), profile: useProfile(), auth: useAuth() });
+  const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+  const storedCart = (cart: Record<string, unknown>) => memoryStore({ 'cart:v1': JSON.stringify(cart) });
+
+  test('syncs once auth is ready: remote items arrive, local ones are pushed, no profile signal', async () => {
+    const remote = fakeCartRemote({ 'anon-1': { '3': item(3, { updatedAt: 7, addedAt: 2 }) } });
+    const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote, storedCart({ 1: item(1, { updatedAt: 10, addedAt: 1 }) })) });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1']);
+    expect(result.current.cart.items.map((i) => i.appid).sort()).toEqual([1, 3]);
+    expect(remote.pushed).toEqual([[1]]);
+    expect(result.current.profile.profile.weights).toEqual({});
+  });
+
+  test('an add made while the remote fails stays local and is pushed on the next sync', async () => {
+    const remote = fakeCartRemote({}, { fail: true });
+    const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote) });
+    await settle();
+    await act(async () => { result.current.cart.add(game({ appid: 5 }), undefined, 'EUR'); });
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+    expect(result.current.cart.has(5)).toBe(true);
+
+    remote.fail = false;
+    await act(async () => app.emit('active'));
+    await settle();
+    expect(remote.pushed).toEqual([[5]]);
+    expect(remote.data['anon-1']['5']).toMatchObject({ appid: 5, deleted: false });
+  });
+
+  test('changes are debounced: several quick changes make one sync', async () => {
+    const remote = fakeCartRemote();
+    const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote) });
+    await settle();
+    await act(async () => { result.current.cart.add(game({ appid: 5 }), undefined, 'EUR'); });
+    await act(async () => { jest.advanceTimersByTime(1000); });
+    await act(async () => { result.current.cart.add(game({ appid: 6 }), undefined, 'EUR'); });
+    await act(async () => { jest.advanceTimersByTime(1999); });
+    expect(remote.pulls).toEqual(['anon-1']);
+    await act(async () => { jest.advanceTimersByTime(1); });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+    expect(remote.pushed).toEqual([[5, 6]]);
+  });
+
+  test('a change during a sync is kept and synced afterwards, without looping', async () => {
+    const remote = fakeCartRemote({ 'anon-1': { '3': item(3, { updatedAt: 4 }) } });
+    const release = remote.pause();
+    const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote) });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1']);
+    await act(async () => { result.current.cart.add(game({ appid: 5 }), undefined, 'EUR'); });
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(remote.pulls).toEqual(['anon-1']);           // never two syncs at once
+    await act(async () => { release(); });
+    await settle();
+    expect(result.current.cart.items.map((i) => i.appid).sort()).toEqual([3, 5]);
+    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);  // repeated once the first finished
+    expect(remote.pushed).toEqual([[5]]);
+    await act(async () => { jest.advanceTimersByTime(60000); });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+  });
+
+  test('signing in to another account merges the local cart with that account', async () => {
+    const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+    const remote = fakeCartRemote({ 'user-2': { '9': item(9, { updatedAt: 3 }) } });
+    const { result } = await renderHook(all, { wrapper: syncWrapper(auth, remote, storedCart({ 1: item(1, { updatedAt: 1 }) })) });
+    await settle();
+    await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1', 'user-2']);
+    expect(result.current.cart.items.map((i) => i.appid).sort()).toEqual([1, 9]);
+    expect(Object.keys(remote.data['user-2']).sort()).toEqual(['1', '9']);
+  });
+
+  test('a sync started for a previous uid is discarded and nothing is pushed to it', async () => {
+    const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+    const remote = fakeCartRemote({ 'anon-1': { '4': item(4, { updatedAt: 2 }) } });
+    const release = remote.pause();
+    const { result } = await renderHook(all, { wrapper: syncWrapper(auth, remote, storedCart({ 1: item(1, { updatedAt: 1 }) })) });
+    await settle();
+    await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+    await act(async () => { release(); });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1', 'user-2']);
+    expect(result.current.cart.has(4)).toBe(false);
+    expect(Object.keys(remote.data['anon-1'])).toEqual(['4']);
+    expect(Object.keys(remote.data['user-2'])).toEqual(['1']);
+  });
+
+  test('with auth offline nothing syncs and the cart still works', async () => {
+    const remote = fakeCartRemote();
+    const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService({ failAnonymous: 'network' }), remote) });
+    await settle();
+    await act(async () => { result.current.cart.add(game({ appid: 5 }), undefined, 'EUR'); });
+    await act(async () => { jest.advanceTimersByTime(5000); });
+    await act(async () => app.emit('active'));
+    await settle();
+    expect(result.current.auth.status).toBe('offline');
+    expect(result.current.cart.has(5)).toBe(true);
+    expect(remote.pulls).toEqual([]);
+  });
+});

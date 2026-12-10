@@ -88,3 +88,9 @@ export function useAuth(): AuthApi {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
+
+/** The uid of the current session, or null when none is ready or there is no AuthProvider (nothing syncs then). */
+export function useReadyUid(): string | null {
+  const auth = useContext(AuthContext);
+  return auth?.status === 'ready' ? auth.user.uid : null;
+}

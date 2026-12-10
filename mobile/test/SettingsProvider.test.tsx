@@ -84,3 +84,45 @@ test('setLanguage switches useCopy() and is persisted', async () => {
   expect(screen.getByText('Reintentar')).toBeTruthy();
   expect(JSON.parse((await store.getItem('settings:v1'))!).language).toBe('es');
 });
+
+describe('mirror in the user document', () => {
+  const { AuthProvider } = require('../src/auth/AuthProvider') as typeof import('../src/auth/AuthProvider');
+  const { fakeAuthService, fakeCartRemote } = require('./helpers') as typeof import('./helpers');
+  const { act } = require('@testing-library/react-native') as typeof import('@testing-library/react-native');
+  const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+
+  function Lang() {
+    const { settings, setLanguage } = useSettings();
+    return <Pressable onPress={() => setLanguage('es')}><Text>{`lang-${settings.language}`}</Text></Pressable>;
+  }
+  const tree = (auth: ReturnType<typeof fakeAuthService>, remote: ReturnType<typeof fakeCartRemote>) => (
+    <AuthProvider service={auth}>
+      <SettingsProvider initial={enSettings} store={memoryStore()} remote={remote}><Lang /></SettingsProvider>
+    </AuthProvider>
+  );
+
+  test('saves region and language on sign-in and whenever they change', async () => {
+    const remote = fakeCartRemote();
+    await render(tree(fakeAuthService(), remote));
+    await settle();
+    expect(remote.settings).toEqual([{ uid: 'anon-1', region: 'us', language: 'en' }]);
+    await fireEvent.press(screen.getByText('lang-en'));
+    await settle();
+    expect(remote.settings).toEqual([
+      { uid: 'anon-1', region: 'us', language: 'en' },
+      { uid: 'anon-1', region: 'us', language: 'es' },
+    ]);
+  });
+
+  test('errors are ignored and nothing is saved without a session', async () => {
+    const failing = fakeCartRemote({}, { fail: true });
+    await render(tree(fakeAuthService(), failing));
+    await settle();
+    expect(await screen.findByText('lang-en')).toBeTruthy();
+
+    const offline = fakeCartRemote();
+    await render(tree(fakeAuthService({ failAnonymous: 'network' }), offline));
+    await settle();
+    expect(offline.settings).toEqual([]);
+  });
+});
