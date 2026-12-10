@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RegionCode } from '@shared/regions';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchFresh, loadCached, type CatalogData, type KeyValueStore } from './catalogClient';
 
 export type CatalogState =
@@ -8,40 +8,42 @@ export type CatalogState =
   | { status: 'ready'; data: CatalogData }
   | { status: 'error'; error: Error };
 
+const LOADING: CatalogState = { status: 'loading' };
+
 export function useCatalogData(
   region: RegionCode,
   deps: { fetchFn?: typeof fetch; store?: KeyValueStore } = {},
 ): CatalogState & { retry(): void } {
-  const fetchFn = deps.fetchFn ?? fetch;
-  const store = deps.store ?? AsyncStorage;
-  const [state, setState] = useState<CatalogState>({ status: 'loading' });
+  const depsRef = useRef(deps);
+  depsRef.current = deps;
+  // The state is tagged with the region it was loaded for, so a region change
+  // reads as `loading` immediately instead of showing the previous region's data.
+  const [tagged, setTagged] = useState<{ region: RegionCode; state: CatalogState }>({ region, state: LOADING });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    const fetchFn = depsRef.current.fetchFn ?? fetch;
+    const store = depsRef.current.store ?? AsyncStorage;
     let cancelled = false;
     let hasData = false;
+    const set = (state: CatalogState) => { if (!cancelled) setTagged({ region, state }); };
+    set(LOADING);
     (async () => {
       try {
         const cached = await loadCached(store, region);
-        if (cancelled) return;
-        if (cached) { hasData = true; setState({ status: 'ready', data: cached }); }
+        if (cached) { hasData = true; set({ status: 'ready', data: cached }); }
       } catch { /* cache unreadable: fall through to network */ }
       try {
-        const fresh = await fetchFresh(fetchFn, store, region);
-        if (!cancelled) setState({ status: 'ready', data: fresh });
+        set({ status: 'ready', data: await fetchFresh(fetchFn, store, region) });
       } catch (e) {
-        if (!cancelled && !hasData) setState({ status: 'error', error: e instanceof Error ? e : new Error(String(e)) });
+        if (!hasData) set({ status: 'error', error: e instanceof Error ? e : new Error(String(e)) });
       }
     })();
     return () => { cancelled = true; };
-    // fetchFn/store identity may change every render in callers; reload only on region/retry
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region, attempt]);
 
-  const retry = useCallback(() => {
-    setState({ status: 'loading' });
-    setAttempt((n) => n + 1);
-  }, []);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
+  const state = tagged.region === region ? tagged.state : LOADING;
   return { ...state, retry };
 }

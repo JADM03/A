@@ -65,7 +65,12 @@ export async function fetchFresh(
   const prices = await pricesRes.json();
   if (!isPrices(prices)) throw new CatalogFormatError('Unsupported prices format');
 
-  await store.setItem(CATALOG_KEY, JSON.stringify(catalog));
-  await store.setItem(pricesKey(actual), JSON.stringify(prices));
+  try {
+    await store.setItem(CATALOG_KEY, JSON.stringify(catalog));
+    await store.setItem(pricesKey(actual), JSON.stringify(prices));
+  } catch {
+    // Caching is best-effort; never leave a mismatched catalog/prices pair behind.
+    await Promise.all([CATALOG_KEY, pricesKey(actual)].map((k) => store.removeItem(k).catch(() => {})));
+  }
   return { catalog, prices, region: actual, fromCache: false };
 }

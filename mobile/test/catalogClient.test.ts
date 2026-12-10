@@ -21,3 +21,11 @@ test('corrupted cache is discarded', async () => {
   expect(await loadCached(store, 'es')).toBeNull();
   expect(await store.getItem('catalog:v1')).toBeNull();
 });
+test('cache write failure still returns fresh data and leaves no partial cache', async () => {
+  const inner = memoryStore();
+  const store = { ...inner, setItem: jest.fn().mockRejectedValue(new Error('quota')) };
+  const d = await fetchFresh(fakeFetch({ '/catalog.json': catalog, '/prices/es.json': pricesEs }), store, 'es');
+  expect(d).toMatchObject({ region: 'es', fromCache: false });
+  expect(await store.getItem('catalog:v1')).toBeNull();
+  expect(await store.getItem('prices:v1:es')).toBeNull();
+});

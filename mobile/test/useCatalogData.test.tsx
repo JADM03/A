@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useCatalogData } from '../src/data/useCatalogData';
-import { catalog, fakeFetch, memoryStore, pricesEs } from './helpers';
+import { catalog, fakeFetch, memoryStore, pricesEs, pricesUs } from './helpers';
 
 test('offline first launch shows error, retry recovers', async () => {
   let online = false;
@@ -12,9 +12,31 @@ test('offline first launch shows error, retry recovers', async () => {
   await act(async () => { result.current.retry(); });
   await waitFor(() => expect(result.current.status).toBe('ready'));
 });
-test('offline with cache opens from cache', async () => {
+test('offline with cache opens from cache and stays ready after the fetch fails', async () => {
   const store = memoryStore({ 'catalog:v1': JSON.stringify(catalog), 'prices:v1:es': JSON.stringify(pricesEs) });
-  const { result } = await renderHook(() => useCatalogData('es', { fetchFn: () => Promise.reject(new TypeError('offline')), store }));
-  await waitFor(() => expect(result.current.status).toBe('ready'));
+  const fetchFn = jest.fn(() => Promise.reject(new TypeError('offline')));
+  const { result } = await renderHook(() => useCatalogData('es', { fetchFn: fetchFn as unknown as typeof fetch, store }));
+  await waitFor(() => expect(fetchFn).toHaveBeenCalled());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(result.current.status).toBe('ready');
   expect(result.current.status === 'ready' && result.current.data.fromCache).toBe(true);
+});
+test('region change resets to loading and loads the new region', async () => {
+  const base = fakeFetch({ '/catalog.json': catalog, '/prices/es.json': pricesEs, '/prices/us.json': pricesUs });
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  let gated = false;
+  const fetchFn = (async (...a: Parameters<typeof fetch>) => { if (gated) await gate; return base(...a); }) as typeof fetch;
+  const store = memoryStore();
+  const { result, rerender } = await renderHook(
+    ({ region }: { region: 'es' | 'us' }) => useCatalogData(region, { fetchFn, store }),
+    { initialProps: { region: 'es' as 'es' | 'us' } },
+  );
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  gated = true;
+  await rerender({ region: 'us' });
+  expect(result.current.status).toBe('loading');
+  await act(async () => { release(); });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  expect(result.current.status === 'ready' && result.current.data.region).toBe('us');
 });
