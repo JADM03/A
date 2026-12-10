@@ -1,0 +1,17 @@
+export const FEED_CONFIG = {
+  batchSize: 20,
+  mix: { new: 0.4, sale: 0.4, upcoming: 0.2 },
+  exploreShare: 0.2,
+  unreviewedShare: 0.1,
+  coldStartSignals: 8,
+  exploitTopK: 40,
+  skipMs: 2000,
+  completeRatio: 0.9,
+  deltas: { complete: 1, replay: 1.5, cart: 3, filter: 0.5, skip: -0.5 },
+  weightMin: -5,
+  weightMax: 10,
+  seenLimit: 300,
+  loadMoreThreshold: 5,
+} as const;
+
+export type FeedConfig = typeof FEED_CONFIG;
