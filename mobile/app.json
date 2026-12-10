@@ -28,7 +28,8 @@
       "expo-image",
       "expo-localization",
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ],
     "scheme": "gamefeed"
   }

@@ -1,0 +1,113 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { Linking, Platform, Text } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import SteamScreen from '../app/steam';
+import { useCart } from '../src/cart/CartProvider';
+import { en as copy } from '../src/i18n/strings';
+import { item, memoryStore, renderWithSettings } from './helpers';
+
+let mockWebViewProps: Record<string, unknown> | null = null;
+jest.mock('react-native-webview', () => {
+  const { View } = require('react-native');
+  return {
+    WebView: (props: Record<string, unknown>) => {
+      mockWebViewProps = props;
+      return <View testID="webview" />;
+    },
+  };
+});
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({ type: 'opened' })) }));
+
+let mockParams: Record<string, string | string[]> = {};
+const mockBack = jest.fn();
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockParams,
+  useRouter: () => ({ back: mockBack, replace: jest.fn(), canGoBack: () => true }),
+}));
+
+function CarriedProbe() {
+  const { items } = useCart();
+  return <Text testID="carried">{items.filter((i) => i.carriedAt !== null).map((i) => i.appid).sort().join(',')}</Text>;
+}
+
+function renderSteam(appids: string | string[]) {
+  mockParams = { appids };
+  const cart = { '10': item(10, { name: 'Alpha', addedAt: 2 }), '20': item(20, { name: 'Beta', addedAt: 1 }) };
+  return renderWithSettings(<><SteamScreen /><CarriedProbe /></>, { cartStore: memoryStore({ 'cart:v1': JSON.stringify(cart) }) });
+}
+
+const uri = () => (mockWebViewProps?.source as { uri: string }).uri;
+
+beforeEach(() => {
+  mockWebViewProps = null;
+  mockBack.mockClear();
+});
+
+test('Steam screen: Next marks the current game carried and advances; last Next opens the cart page', async () => {
+  await renderSteam('10,abc,20,10');
+  await screen.findByText('Alpha');
+  expect(screen.getByText(copy.gameProgress(1, 2))).toBeTruthy();
+  expect(uri()).toBe('https://store.steampowered.com/app/10/');
+
+  await fireEvent.press(screen.getByLabelText(copy.next));
+  expect(screen.getByTestId('carried').props.children).toBe('10');
+  expect(screen.getByText(copy.gameProgress(2, 2))).toBeTruthy();
+  expect(uri()).toBe('https://store.steampowered.com/app/20/');
+
+  await fireEvent.press(screen.getByLabelText(copy.goToSteamCart));
+  expect(screen.getByTestId('carried').props.children).toBe('10,20');
+  expect(screen.getByText(copy.steamCart)).toBeTruthy();
+  expect(uri()).toBe('https://store.steampowered.com/cart/');
+  expect(screen.queryByLabelText(copy.next)).toBeNull();
+  expect(screen.queryByLabelText(copy.goToSteamCart)).toBeNull();
+
+  await fireEvent.press(screen.getByLabelText(copy.close));
+  expect(mockBack).toHaveBeenCalled();
+});
+
+test('appids given as a list are accepted', async () => {
+  await renderSteam(['20', '10']);
+  expect(uri()).toBe('https://store.steampowered.com/app/20/');
+  expect(screen.getByText(copy.gameProgress(1, 2))).toBeTruthy();
+});
+
+test('without valid appids the handoff goes straight to the Steam cart', async () => {
+  await renderSteam('nope');
+  expect(screen.getByText(copy.steamCart)).toBeTruthy();
+  expect(uri()).toBe('https://store.steampowered.com/cart/');
+});
+
+test('Steam screen never passes injected JS, message handlers or cookie settings to the WebView', async () => {
+  await renderSteam('10');
+  const keys = Object.keys(mockWebViewProps ?? {});
+  expect(keys.filter((k) => /inject|message|cookie|incognito|javascriptEnabled/i.test(k))).toEqual([]);
+  expect(mockWebViewProps?.originWhitelist).toEqual(['https://*']);
+});
+
+test('a navigation outside Steam is blocked and opened externally', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await renderSteam('10');
+  const guard = mockWebViewProps?.onShouldStartLoadWithRequest as (r: { url: string }) => boolean;
+  expect(guard({ url: 'https://evil.com' })).toBe(false);
+  expect(open).toHaveBeenCalledWith('https://evil.com');
+  open.mockClear();
+  expect(guard({ url: 'https://store.steampowered.com/cart/' })).toBe(true);
+  expect(open).not.toHaveBeenCalled();
+  open.mockRestore();
+});
+
+test('on the web each step opens the Steam page in a new tab and the bar stays in the app', async () => {
+  const os = Platform.OS;
+  Platform.OS = 'web';
+  try {
+    await renderSteam('10,20');
+    expect(screen.queryByTestId('webview')).toBeNull();
+    await fireEvent.press(screen.getByLabelText(copy.openOnSteam));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith('https://store.steampowered.com/app/10/');
+    await fireEvent.press(screen.getByLabelText(copy.next));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith('https://store.steampowered.com/app/20/');
+    expect(screen.getByText(copy.gameProgress(2, 2))).toBeTruthy();
+  } finally {
+    Platform.OS = os;
+  }
+});

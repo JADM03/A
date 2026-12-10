@@ -122,8 +122,13 @@ import type { Settings } from '../src/settings/settings';
 
 export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false };
 
-/** render() inside Settings, Profile and Cart providers that start in English and empty, and never touch real storage. */
-export function renderWithSettings(ui: React.ReactElement, options?: Parameters<typeof import('@testing-library/react-native').render>[1]) {
+type RenderOptions = NonNullable<Parameters<typeof import('@testing-library/react-native').render>[1]>;
+
+/**
+ * render() inside Settings, Profile and Cart providers that start in English and empty, and never touch real storage.
+ * `cartStore` lets a test start from a stored cart.
+ */
+export function renderWithSettings(ui: React.ReactElement, { cartStore, ...options }: RenderOptions & { cartStore?: KeyValueStore } = {}) {
   const { render } = require('@testing-library/react-native') as typeof import('@testing-library/react-native');
   const { SettingsProvider } = require('../src/settings/SettingsProvider') as typeof import('../src/settings/SettingsProvider');
   const React = require('react') as typeof import('react');
@@ -132,7 +137,7 @@ export function renderWithSettings(ui: React.ReactElement, options?: Parameters<
     wrapper: function SettingsWrapper({ children }: { children: React.ReactNode }) {
       const { ProfileProvider } = require('../src/feed/ProfileProvider') as typeof import('../src/feed/ProfileProvider');
       const { CartProvider } = require('../src/cart/CartProvider') as typeof import('../src/cart/CartProvider');
-      const cart = React.createElement(CartProvider, { store: memoryStore(), children });
+      const cart = React.createElement(CartProvider, { store: cartStore ?? memoryStore(), children });
       const profile = React.createElement(ProfileProvider, { store: memoryStore(), children: cart });
       return React.createElement(SettingsProvider, { initial: enSettings, store: memoryStore(), children: profile });
     },
