@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,17 +7,18 @@ import { WebView } from 'react-native-webview';
 import { useCart } from '../src/cart/CartProvider';
 import { useCopy } from '../src/settings/SettingsProvider';
 import { currentUrl, nextStep, parseAppids, progressLabel, startHandoff } from '../src/store/handoff';
-import { steamGuided } from '../src/store/storeCartProvider';
+import { decideNavigation, steamGuided } from '../src/store/storeCartProvider';
 
-/** Only Steam pages load inside the app; anything else goes to the system browser. */
-function allowOrOpenOutside({ url }: { url: string }): boolean {
-  if (steamGuided.isAllowedUrl(url)) return true;
-  Linking.openURL(url).catch(() => {});
-  return false;
+/** Only Steam pages load as the main page; other web pages go to the system browser (see decideNavigation). */
+function guardNavigation(req: { url: string; isTopFrame?: boolean }): boolean {
+  const d = decideNavigation(req, steamGuided);
+  if (d.openExternally) Linking.openURL(req.url).catch(() => {});
+  return d.allow;
 }
 
+/** A real new tab with no link back to this page (no window.opener, no referrer). */
 function openInNewTab(url: string) {
-  WebBrowser.openBrowserAsync(url).catch(() => {});
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 export default function SteamScreen() {
@@ -81,7 +81,7 @@ export default function SteamScreen() {
           style={styles.webview}
           source={{ uri: url }}
           originWhitelist={['https://*']}
-          onShouldStartLoadWithRequest={allowOrOpenOutside}
+          onShouldStartLoadWithRequest={guardNavigation}
           setSupportMultipleWindows={false}
         />
       )}

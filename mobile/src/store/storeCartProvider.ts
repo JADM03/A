@@ -29,3 +29,23 @@ export const steamGuided: StoreCartProvider = {
     return parsed.protocol === 'https:' && parsed.username === '' && parsed.password === '' && isSteamHost(parsed.hostname);
   },
 };
+
+export interface NavigationDecision { allow: boolean; openExternally: boolean }
+
+/**
+ * What the in-app browser does with a navigation. Frames inside a page (payment, captcha, video) load as
+ * part of the store's page. A top-level page outside the store is blocked; only http(s) links go to the
+ * system browser, any other scheme is dropped. isTopFrame is iOS only; elsewhere every request is top level.
+ */
+export function decideNavigation(req: { url: string; isTopFrame?: boolean }, p: StoreCartProvider): NavigationDecision {
+  if (req.isTopFrame === false) return { allow: true, openExternally: false };
+  if (p.isAllowedUrl(req.url)) return { allow: true, openExternally: false };
+  let web = false;
+  try {
+    const protocol = new URL(req.url).protocol;
+    web = protocol === 'http:' || protocol === 'https:';
+  } catch {
+    web = false;
+  }
+  return { allow: false, openExternally: web };
+}
