@@ -23,7 +23,7 @@
 - Como máximo **3 reproductores montados** a la vez (activo, anterior y siguiente); el siguiente se precarga en pausa.
 - Arranca **silenciado**; un toque en el video alterna sonido (estado global, no por video).
 - Parámetros del feed en un único `FEED_CONFIG`, con los valores del spec: mezcla en frío **40/40/20** (nuevos/oferta/próximos), exploración **20 %**, de la cual la mitad (**10 %** del lote) es la cuota de `new-unreviewed`, salto = menos de **2000 ms**.
-- Los juegos `quality: 'new-unreviewed'` **solo** entran por su cuota.
+- Los juegos `quality: 'new-unreviewed'` entran por su cuota reservada y, además, pueden ocupar los huecos de "nuevos" (mezcla en frío y preferencia de exploración) cuando no hay suficientes juegos `ok` recién lanzados; nunca en los huecos de gustos (explotación). "Nuevo" = grupo `new` y no `comingSoon`. (Ajuste tras comprobarlo con el catálogo real: casi todos los lanzamientos recientes tienen menos de 10 reseñas.)
 - Textos de Steam (nombres, géneros) en inglés. Los textos propios de la app, en inglés y centralizados en `mobile/src/copy.ts` (el plan 3 los pasa a i18n EN/ES).
 - TypeScript `strict`. Node en esta máquina: en Bash, `export PATH="/c/Program Files/nodejs:$PATH"`.
 
