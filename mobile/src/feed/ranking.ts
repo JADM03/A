@@ -1,7 +1,7 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { FEED_CONFIG, type FeedConfig } from './config';
 import { isEligible, isOnSale, type Platform } from './eligibility';
-import { matchesFilter, type FeedFilter } from './filters';
+import { isNewRelease, matchesFilter, type FeedFilter } from './filters';
 import { scoreGame, type Profile } from './profile';
 
 export interface BatchInput {
@@ -86,21 +86,27 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
   const take = (from: CatalogGame[], count: number) => keep(shuffle(untaken(from), rng).slice(0, Math.max(0, count)));
   const takeInOrder = (from: CatalogGame[], count: number) => keep(untaken(from).slice(0, Math.max(0, count)));
 
-  // Unreviewed games only get their quota (fresh first, then oldest seen); beyond it they are a
-  // last resort, so recycled ok games are preferred over flooding the feed with unreviewed ones.
+  // Unreviewed games get their quota (fresh first, then oldest seen) and, when released, the
+  // 'new' share after the ok ones; beyond that they are a last resort, so recycled ok games are
+  // preferred over flooding the feed with unreviewed ones.
   const okLayers = splitLayers(candidates.filter((g) => g.quality === 'ok'), profile.seen, shown);
   const unLayers = splitLayers(candidates.filter((g) => g.quality === 'new-unreviewed'), profile.seen, shown);
   const quotaPool = [...shuffle(unLayers.fresh, rng), ...unLayers.seen];
   const quota = Math.min(unreviewedSlots, quotaPool.length);
   const ok = topUp(okLayers, target - quota);
   const lastResort = [...shuffle(unLayers.fresh, rng), ...unLayers.seen, ...unLayers.shown];
+  // The quota is reserved first so the 'new' pools below can never eat into it.
+  const unreviewedPicks = takeInOrder(quotaPool, quota);
+  // Most recent releases have no reviews yet, so released unreviewed games may also fill the
+  // 'new' share (cold mix and exploration), always after the ok ones.
+  const unreviewedNew = quotaPool.filter(isNewRelease);
   let main: CatalogGame[];
   let explore: CatalogGame[] = [];
 
   if (profile.signalCount < cfg.coldStartSignals) {
     const [nNew, nSale, nUpcoming] = allocate(mainSlots + exploreSlots, [cfg.mix.new, cfg.mix.sale, cfg.mix.upcoming]);
     main = [
-      ...take(ok.filter((g) => g.groups.includes('new')), nNew),
+      ...takeInOrder([...shuffle(ok.filter(isNewRelease), rng), ...unreviewedNew], nNew),
       ...take(ok.filter((g) => isOnSale(g, prices)), nSale),
       ...take(ok.filter((g) => g.comingSoon), nUpcoming),
     ];
@@ -111,12 +117,12 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
     main = take(top, mainSlots);
     main.push(...take(ok, mainSlots - main.length));
     const cold = scored.filter((x) => x.score <= 0).map((x) => x.g);
-    explore = take(cold.filter((g) => g.groups.includes('new')), exploreSlots);
+    const coldUnreviewedNew = unreviewedNew.filter((g) => scoreGame(profile, g) <= 0);
+    explore = takeInOrder([...shuffle(cold.filter(isNewRelease), rng), ...coldUnreviewedNew], exploreSlots);
     explore.push(...take(cold, exploreSlots - explore.length));
     explore.push(...take(ok, exploreSlots - explore.length));
   }
 
-  const unreviewedPicks = takeInOrder(quotaPool, quota);
   unreviewedPicks.push(...take(ok, unreviewedSlots - unreviewedPicks.length));
   const special = [...explore, ...unreviewedPicks];
 

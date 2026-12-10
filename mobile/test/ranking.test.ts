@@ -1,6 +1,7 @@
 import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { isEligible, isOnSale } from '../src/feed/eligibility';
 import { emptyProfile } from '../src/feed/profile';
+import { isNewRelease } from '../src/feed/filters';
 import { buildBatch } from '../src/feed/ranking';
 import { base, catalog, coldCatalog, prices, seeded } from './fixtures';
 import { game, prices as priceMap } from './helpers';
@@ -44,14 +45,15 @@ test('filter with no matches returns an empty batch', () => {
   expect(buildBatch({ ...base, rng: seeded(42), filter: { kind: 'genre', genre: 'Racing' } })).toEqual([]);
 });
 
-test('warm: explore never takes unreviewed games, even when they are the only cold "new" ones', () => {
+test('warm: explore falls back to released unreviewed "new" games when no ok one is cold', () => {
   // No ok 'new' game scores <= 0 here: the only cold 'new' candidates are unreviewed.
   const games = catalog.filter(g => g.genres.includes('RPG') || g.quality === 'new-unreviewed' || isOnSale(g, prices));
   for (const k of SEEDS) {
     const b = buildBatch({ ...base, rng: seeded(k), games, profile: warmProfile });
     expect(b).toHaveLength(20);
-    expect(b.filter(g => g.quality === 'new-unreviewed')).toHaveLength(2);
-    expect(b.filter(g => g.quality === 'ok' && !g.genres.includes('RPG')).every(g => isOnSale(g, prices))).toBe(true);
+    expect(b.filter(g => g.genres.includes('RPG'))).toHaveLength(16);
+    // 2 from the reserved quota + 2 exploration slots.
+    expect(b.filter(g => g.quality === 'new-unreviewed')).toHaveLength(4);
   }
 });
 test('warm: exploration prefers the "new" group', () => {
@@ -111,5 +113,48 @@ test('recycled ok games are preferred over unreviewed ones beyond their quota', 
     expect(b).toHaveLength(20);
     expect(b.filter(g => g.quality === 'new-unreviewed')).toHaveLength(2);
     expect(b.filter(g => freshOk.includes(g))).toHaveLength(2);
+  }
+});
+
+/** Mirrors the live catalog: almost every released 'new' game is unreviewed, many 'new' games are unreleased. */
+function liveShape(okNewCount: number) {
+  const make = (start: number, count: number, o: Partial<CatalogGame>) => Array.from({ length: count }, (_, i) =>
+    game({ appid: start + i, trailer: { hls: `h${start + i}`, thumbnail: 't' }, ...o }));
+  const okNew = make(10000, okNewCount, { genres: ['Action'], groups: ['new'] });
+  const staleNew = make(11000, 20, { genres: ['Action'], groups: ['new'], comingSoon: true });
+  const unNew = make(12000, 60, { genres: ['Puzzle'], groups: ['new'], quality: 'new-unreviewed' });
+  const sale = make(13000, 60, { genres: ['Action'], groups: ['sale'] });
+  const upcoming = make(14000, 30, { genres: ['Action'], groups: ['upcoming'], comingSoon: true });
+  const rpg = make(15000, 50, { genres: ['RPG'], groups: [] });
+  const games = [...okNew, ...staleNew, ...unNew, ...sale, ...upcoming, ...rpg];
+  const entry = (d: number): PriceEntry => ({ initial: 2000, final: 2000 - 20 * d, discountPercent: d, formatted: '20,00€' });
+  const livePrices = priceMap(Object.fromEntries(games.filter(g => !g.comingSoon).map(g => [g.appid, entry(g.groups.includes('sale') ? 50 : 0)])));
+  return { okNew, games, livePrices };
+}
+
+test('cold start with mostly unreviewed "new" games still fills the new share with released games, ok first', () => {
+  const { okNew, games, livePrices } = liveShape(2);
+  for (const k of SEEDS) {
+    const b = buildBatch({ ...base, rng: seeded(k), games, prices: livePrices, profile: emptyProfile() });
+    expect(b).toHaveLength(20);
+    // 7 'new' slots (both ok ones + 5 unreviewed) plus the 2 reserved unreviewed slots.
+    expect(b.filter(isNewRelease)).toHaveLength(9);
+    expect(b.filter(g => g.quality === 'new-unreviewed')).toHaveLength(7);
+    expect(okNew.every(g => b.includes(g))).toBe(true);
+    // Unreleased games with a stale 'new' group only fill 'coming soon' slots.
+    expect(b.filter(g => g.comingSoon)).toHaveLength(4);
+    expect(b.filter(g => isOnSale(g, livePrices))).toHaveLength(7);
+  }
+});
+test('warm exploration picks released "new" games, ok first, then unreviewed', () => {
+  const { okNew, games, livePrices } = liveShape(1);
+  for (const k of SEEDS) {
+    const b = buildBatch({ ...base, rng: seeded(k), games, prices: livePrices, profile: warmProfile });
+    expect(b).toHaveLength(20);
+    const others = b.filter(g => !g.genres.includes('RPG'));
+    expect(others).toHaveLength(4);
+    expect(others.every(isNewRelease)).toBe(true);
+    expect(b).toContain(okNew[0]);
+    expect(b.filter(g => g.quality === 'new-unreviewed')).toHaveLength(3);
   }
 });

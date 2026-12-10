@@ -8,13 +8,18 @@ export type FeedFilter =
   | { kind: 'upcoming' }
   | { kind: 'genre'; genre: string };
 
+/** Recently released: in Steam's 'new' group and already out (the group can lag behind a stale comingSoon flag). */
+export function isNewRelease(game: CatalogGame): boolean {
+  return game.groups.includes('new') && !game.comingSoon;
+}
+
 const EXCLUDED_GENRES = new Set(['Early Access', 'Free To Play']);
 
 export function matchesFilter(game: CatalogGame, filter: FeedFilter, prices: RegionPrices): boolean {
   switch (filter.kind) {
     case 'all': return true;
     case 'sale': return isOnSale(game, prices);
-    case 'new': return game.groups.includes('new');
+    case 'new': return isNewRelease(game);
     case 'upcoming': return game.comingSoon;
     case 'genre': return game.genres.includes(filter.genre);
   }
