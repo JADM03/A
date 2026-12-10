@@ -384,7 +384,7 @@ git commit -m "feat(mobile): on-device taste profile and viewing signals"
 4. **En caliente**: `main` se elige al azar entre los `exploitTopK` candidatos `ok` con mayor `scoreGame`. `explore` se elige entre candidatos `ok` con puntuación ≤ 0, primero los del grupo `'new'` y luego cualquiera.
 5. Si un pool se queda corto, sus huecos se rellenan con cualquier candidato `ok` y, si aún faltan, con `new-unreviewed`. El lote nunca repite juegos y tiene `min(n, candidatos)` elementos. Los juegos de `explore` y `unreviewed` se intercalan repartidos por el lote, no agrupados al final.
 
-- [ ] **Step 1: Escribir los tests que fallan.** El catálogo sintético es disjunto: 60 `new` ok (género `Action`), 60 en oferta ok (`Action`), 30 `comingSoon` ok (`Action`), 30 `new-unreviewed` (`Puzzle`) y 50 `RPG` ok del grupo `new`. Todos tienen precio en la región salvo los próximos. `seeded(42)` es un rng determinista (mulberry32).
+- [ ] **Step 1: Escribir los tests que fallan.** El catálogo sintético es disjunto: 60 `new` ok (género `Action`), 60 en oferta ok (`Action`), 30 `comingSoon` ok (`Action`), 30 `new-unreviewed` (`Puzzle`) y 50 `RPG` ok del grupo `new`. Todos tienen precio en la región salvo los próximos. Los de oferta tienen `discountPercent > 0` y `groups: ['sale']`; los demás tienen `discountPercent: 0`. `base` = `{ games: catalog, prices, profile: emptyProfile(), filter: { kind: 'all' }, platform: 'native', shown: [], rng: seeded(42) }`. `seeded(42)` es un rng determinista (mulberry32). El catálogo y su helper se colocan en `mobile/test/fixtures.ts` para reutilizarlos en la Task 6.
 
 ```ts
 test('cold start: 40/40/20 mix plus 2 unreviewed', () => {
