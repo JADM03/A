@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { ViewTracker } from '../feed/viewTracker';
 import { recordFirstFrame } from '../perf/metrics';
 
@@ -27,6 +27,7 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
     p.timeUpdateEventInterval = 0.25;
   });
   const [frameShown, setFrameShown] = useState(false);
+  const [errored, setErrored] = useState(false);
 
   const live = useRef({ active, tracker, onError });
   live.current = { active, tracker, onError };
@@ -46,7 +47,7 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
         if (measuringRef.current()) live.current.tracker.ended();
       }),
       player.addListener('statusChange', ({ status }) => {
-        if (status === 'error') live.current.onError();
+        if (status === 'error') { setErrored(true); live.current.onError(); }
       }),
     ];
     return () => subs.forEach((s) => s.remove());
@@ -84,6 +85,15 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
     recordFirstFrame(appid, Date.now() - activatedAt.current);
   };
 
+  // A trailer that is slow to start reads as loading, not broken: spinner after a short delay.
+  const [slow, setSlow] = useState(false);
+  const waiting = active && !frameShown && !errored;
+  useEffect(() => {
+    if (!waiting) { setSlow(false); return; }
+    const timer = setTimeout(() => setSlow(true), LOADING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+
   return (
     <>
       <VideoView
@@ -91,13 +101,24 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
         style={StyleSheet.absoluteFill}
         player={player}
         nativeControls={false}
-        contentFit="cover"
+        contentFit="contain"
         onFirstFrameRender={onFirstFrameRender}
       />
       {/* The cover stays on top until a frame is on screen, so there is never a black flash. */}
       {!frameShown && (
-        <Image testID="thumbnail" source={{ uri: thumbnail }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+        <Image testID="thumbnail" source={{ uri: thumbnail }} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} />
+      )}
+      {waiting && slow && (
+        <View testID="trailer-loading" style={styles.loading}>
+          <ActivityIndicator color="#fff" />
+        </View>
       )}
     </>
   );
 }
+
+const LOADING_DELAY_MS = 600;
+
+const styles = StyleSheet.create({
+  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+});
