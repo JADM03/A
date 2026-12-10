@@ -51,3 +51,21 @@ describe('time zone first', () => {
     expect(detectRegion({ timeZone: undefined, regionCode: undefined })).toBe('us');
   });
 });
+
+test('less common zones of the supported regions', () => {
+  expect(regionFromTimeZone('America/Punta_Arenas')).toBe('cl');
+  expect(regionFromTimeZone('America/Ciudad_Juarez')).toBe('mx');
+  expect(regionFromTimeZone('America/Eirunepe')).toBe('br');
+  for (const tz of [
+    'America/Resolute', 'America/Rankin_Inlet', 'America/Cambridge_Bay', 'America/Inuvik', 'America/Dawson',
+    'America/Dawson_Creek', 'America/Fort_Nelson', 'America/Swift_Current', 'America/Atikokan',
+    'America/Blanc-Sablon', 'America/Creston', 'America/Montreal', 'America/Thunder_Bay',
+  ]) expect([tz, regionFromTimeZone(tz)]).toEqual([tz, 'ca']);
+  for (const tz of ['America/Cordoba', 'America/Mendoza', 'America/Catamarca', 'America/Jujuy', 'America/Rosario']) {
+    expect([tz, regionFromTimeZone(tz)]).toEqual([tz, 'ar']);
+  }
+  expect(regionFromTimeZone('America/Louisville')).toBe('us');
+  expect(regionFromTimeZone('America/Fort_Wayne')).toBe('us');
+  expect(regionFromTimeZone('US/Eastern')).toBe('us');
+  expect(regionFromTimeZone('US/Pacific')).toBe('us');
+});

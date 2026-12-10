@@ -24,6 +24,8 @@ interface Props {
 }
 
 const WEB_SETTLE_MS = 150;
+/** Scroll ends this soon after the items were replaced belong to a swipe on the old list. */
+const STALE_SCROLL_MS = 300;
 /** Covers fetched ahead of the active item (itself included), so they show instantly. */
 const PREFETCH_AHEAD = 6;
 
@@ -36,7 +38,11 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
   // (before the new `active` prop arrives) activate it only once.
   const settled = useRef(active);
   useEffect(() => { settled.current = active; }, [active]);
+  // When the list was last replaced: a swipe still moving on the old list can end just after,
+  // and its offset must not pick a page of the new one.
+  const replacedAt = useRef(-Infinity);
   const activate = useCallback((index: number | null) => {
+    if (Date.now() - replacedAt.current < STALE_SCROLL_MS) return;
     if (index === null || index === settled.current) return;
     settled.current = index;
     onActiveChange(index);
@@ -65,6 +71,7 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
   useLayoutEffect(() => {
     if (shownKey.current === listKey) return;
     shownKey.current = listKey;
+    replacedAt.current = Date.now();
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [listKey]);
 

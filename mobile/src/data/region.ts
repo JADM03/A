@@ -11,29 +11,34 @@ const ZONES: Record<RegionCode, readonly string[]> = {
   pl: ['Europe/Warsaw'],
   jp: ['Asia/Tokyo'],
   au: [],
-  ar: ['America/Buenos_Aires'],
-  cl: ['America/Santiago', 'Pacific/Easter'],
+  // Legacy aliases that predate the America/Argentina/... names.
+  ar: ['America/Buenos_Aires', 'America/Cordoba', 'America/Mendoza', 'America/Catamarca', 'America/Jujuy', 'America/Rosario'],
+  cl: ['America/Santiago', 'America/Punta_Arenas', 'Pacific/Easter'],
   co: ['America/Bogota'],
   pe: ['America/Lima'],
   mx: [
     'America/Mexico_City', 'America/Cancun', 'America/Monterrey', 'America/Merida', 'America/Chihuahua',
     'America/Hermosillo', 'America/Mazatlan', 'America/Tijuana', 'America/Matamoros', 'America/Ojinaga',
-    'America/Bahia_Banderas',
+    'America/Bahia_Banderas', 'America/Ciudad_Juarez',
   ],
   br: [
     'America/Sao_Paulo', 'America/Manaus', 'America/Fortaleza', 'America/Recife', 'America/Belem', 'America/Bahia',
     'America/Cuiaba', 'America/Campo_Grande', 'America/Porto_Velho', 'America/Boa_Vista', 'America/Rio_Branco',
-    'America/Maceio', 'America/Araguaina', 'America/Santarem', 'America/Noronha',
+    'America/Maceio', 'America/Araguaina', 'America/Santarem', 'America/Noronha', 'America/Eirunepe',
   ],
   ca: [
     'America/Toronto', 'America/Vancouver', 'America/Edmonton', 'America/Winnipeg', 'America/Halifax',
     'America/St_Johns', 'America/Regina', 'America/Moncton', 'America/Whitehorse', 'America/Yellowknife',
-    'America/Iqaluit', 'America/Glace_Bay', 'America/Goose_Bay',
+    'America/Iqaluit', 'America/Glace_Bay', 'America/Goose_Bay', 'America/Resolute', 'America/Rankin_Inlet',
+    'America/Cambridge_Bay', 'America/Inuvik', 'America/Dawson', 'America/Dawson_Creek', 'America/Fort_Nelson',
+    'America/Swift_Current', 'America/Atikokan', 'America/Blanc-Sablon', 'America/Creston', 'America/Montreal',
+    'America/Thunder_Bay',
   ],
   us: [
     'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Phoenix',
     'America/Anchorage', 'Pacific/Honolulu', 'America/Detroit', 'America/Boise', 'America/Juneau', 'America/Adak',
     'America/Sitka', 'America/Nome', 'America/Yakutat', 'America/Metlakatla', 'America/Menominee',
+    'America/Louisville', 'America/Fort_Wayne',
   ],
 };
 
@@ -44,6 +49,7 @@ const PREFIXES: [string, RegionCode][] = [
   ['America/Indiana/', 'us'],
   ['America/Kentucky/', 'us'],
   ['America/North_Dakota/', 'us'],
+  ['US/', 'us'],
 ];
 
 const BY_ZONE = new Map<string, RegionCode>(

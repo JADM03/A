@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Image } from 'expo-image';
 import * as expoVideo from 'expo-video';
 import { ScrollView } from 'react-native';
@@ -81,4 +81,35 @@ describe('filter change', () => {
     await screen.rerender(element(next, 'genre:RPG'));
     expect(prefetch).toHaveBeenLastCalledWith(next.slice(0, 6).map((g) => g.trailer.thumbnail));
   });
+});
+
+test('scroll ends left over from the previous list are ignored for a moment after a filter change', async () => {
+  jest.useFakeTimers();
+  try {
+    const onActiveChange = jest.fn();
+    await render(
+      <FeedList
+        items={items} prices={prices} platform="native" active={0} muted paused={false}
+        tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
+      />,
+    );
+    await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+    await screen.rerender(
+      <FeedList
+        items={catalog.slice(10, 15)} prices={prices} platform="native" active={0} muted paused={false}
+        tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="genre:RPG"
+      />,
+    );
+    const list = screen.getByTestId('feed-pager');
+    // A swipe on the old list was still moving when the filter changed.
+    await fireEvent(list, 'momentumScrollEnd', scroll(800));
+    await fireEvent(list, 'scrollEndDrag', scroll(1600));
+    expect(onActiveChange).not.toHaveBeenCalled();
+    // Real swipes on the new list are handled again once the moment has passed.
+    await act(async () => { jest.advanceTimersByTime(300); });
+    await fireEvent(list, 'momentumScrollEnd', scroll(800));
+    expect(onActiveChange.mock.calls).toEqual([[1]]);
+  } finally {
+    jest.useRealTimers();
+  }
 });
