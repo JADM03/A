@@ -8,8 +8,9 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['region', 'language', 'updatedAt'])
         && (!('region' in request.resource.data)
-            || (request.resource.data.region is string && request.resource.data.region.size() == 2))
+            || (request.resource.data.region is string && request.resource.data.region.matches('[a-z]{2}')))
         && (!('language' in request.resource.data)
             || request.resource.data.language in ['en', 'es']);
       allow delete: if isOwner(uid);
@@ -17,8 +18,11 @@ service cloud.firestore {
       match /cart/{appid} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['appid', 'name', 'headerImage', 'addedAt', 'priceAtAdd', 'carriedAt', 'updatedAt', 'deleted'])
           && request.resource.data.appid is number
           && string(request.resource.data.appid) == appid
+          && request.resource.data.name is string && request.resource.data.name.size() < 300
+          && request.resource.data.headerImage is string && request.resource.data.headerImage.size() < 1000
           && request.resource.data.updatedAt is number
           && request.resource.data.deleted is bool;
         allow delete: if isOwner(uid);
