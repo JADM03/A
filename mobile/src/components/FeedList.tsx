@@ -3,7 +3,7 @@ import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { Platform } from '../feed/eligibility';
-import { activeIndexFor, isMounted } from '../feed/pager';
+import { activeIndexFor, alignedPageFor, isMounted } from '../feed/pager';
 import type { ViewTracker } from '../feed/viewTracker';
 import { TrailerItem } from './TrailerItem';
 
@@ -29,14 +29,30 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
   const [height, setHeight] = useState(0);
   const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
 
-  const settle = useCallback((offsetY: number) => {
-    const index = activeIndexFor(offsetY, height, items.length);
-    if (index !== null) onActiveChange(index);
-  }, [height, items.length, onActiveChange]);
+  // Last index handed to onActiveChange, so a drag end and a momentum end for the same page
+  // (before the new `active` prop arrives) activate it only once.
+  const settled = useRef(active);
+  useEffect(() => { settled.current = active; }, [active]);
+  const activate = useCallback((index: number | null) => {
+    if (index === null || index === settled.current) return;
+    settled.current = index;
+    onActiveChange(index);
+  }, [onActiveChange]);
+
+  const settle = useCallback(
+    (offsetY: number) => activate(activeIndexFor(offsetY, height, items.length)),
+    [activate, height, items.length],
+  );
 
   const onMomentumScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => settle(e.nativeEvent.contentOffset.y),
     [settle],
+  );
+
+  // A drag released exactly on a page gets no momentum events on Android: settle it right away.
+  const onScrollEndDrag = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => activate(alignedPageFor(e.nativeEvent.contentOffset.y, height, items.length)),
+    [activate, height, items.length],
   );
 
   // react-native-web has no momentum events: settle once scrolling has been idle for a moment.
@@ -66,10 +82,11 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
   ), [prices, height, active, muted, paused, onToggleMute, onInfo, tracker, platform]);
 
   return (
-    <View style={styles.container} onLayout={onLayout}>
+    <View style={styles.container} onLayout={onLayout} testID="feed-list">
       {height > 0 && (
         <FlashList
           key={listKey}
+          testID="feed-pager"
           data={items}
           renderItem={renderItem}
           keyExtractor={keyFor}
@@ -79,6 +96,7 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
           showsVerticalScrollIndicator={false}
           drawDistance={height}
           onMomentumScrollEnd={onMomentumScrollEnd}
+          onScrollEndDrag={platform === 'web' ? undefined : onScrollEndDrag}
           onScroll={platform === 'web' ? onWebScroll : undefined}
           scrollEventThrottle={platform === 'web' ? 32 : undefined}
         />
