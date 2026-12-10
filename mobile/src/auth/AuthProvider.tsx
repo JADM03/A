@@ -53,10 +53,11 @@ export function AuthProvider({ service, enabled = isFirebaseConfigured, children
 
   const status = state.status;
   const retry = useCallback(() => {
-    if (!svc) return;
-    setState((s) => (s.status === 'offline' ? { status: 'starting' } : s));
+    // Only when there is no current user: signing in anonymously would replace a registered session.
+    if (!svc || status !== 'offline' || userRef.current !== null) return;
+    setState({ status: 'starting' });
     void startAnonymous();
-  }, [svc, startAnonymous]);
+  }, [svc, status, startAnonymous]);
 
   // Coming back to the foreground while offline tries again.
   useEffect(() => {

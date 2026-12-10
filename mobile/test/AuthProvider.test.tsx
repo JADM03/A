@@ -68,10 +68,21 @@ test('sign out returns to a new anonymous session', async () => {
 
 test('not configured and no service: stays offline and retry is a no-op', async () => {
   const { result } = await renderHook(() => useAuth(), {
-    wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    wrapper: ({ children }) => <AuthProvider enabled={false}>{children}</AuthProvider>,
   });
   expect(result.current.status).toBe('offline');
   await act(async () => result.current.retry());
   expect(result.current.status).toBe('offline');
   await expect(result.current.register('a@b.co', 'secret1')).rejects.toMatchObject({ code: 'network' });
+});
+
+test('retry never replaces a registered session', async () => {
+  const { svc, result } = await setup();
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  await act(() => result.current.register('a@b.co', 'secret1'));
+  const before = result.current;
+  const spy = jest.spyOn(svc, 'signInAnonymously');
+  await act(async () => result.current.retry());
+  expect(spy).not.toHaveBeenCalled();
+  expect(result.current).toMatchObject({ status: 'ready', user: { uid: before.status === 'ready' ? before.user.uid : '', email: 'a@b.co', anonymous: false } });
 });
