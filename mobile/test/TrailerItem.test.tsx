@@ -1,0 +1,76 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as expoVideo from 'expo-video';
+import { TrailerItem } from '../src/components/TrailerItem';
+import { copy } from '../src/copy';
+import type { ViewTracker } from '../src/feed/viewTracker';
+import { catalog, prices } from './fixtures';
+
+// expo-video resolves to mobile/__mocks__/expo-video.tsx automatically (no jest.mock call needed).
+// Import it through 'expo-video' so the test sees the same instance the components use.
+const { emitStatus, players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+
+function makeProps() {
+  const tracker = {
+    start: jest.fn(), progress: jest.fn(), ended: jest.fn(), errored: jest.fn(),
+    pause: jest.fn(), resume: jest.fn(), finish: jest.fn(),
+  };
+  return {
+    game: catalog[0], prices, height: 800, mounted: true, active: true, muted: true, paused: false,
+    onToggleMute: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
+  };
+}
+let props = makeProps();
+beforeEach(() => { resetPlayers(); props = makeProps(); });
+
+test('far items show only the thumbnail', async () => {
+  await render(<TrailerItem {...props} mounted={false} active={false} />);
+  expect(screen.queryByTestId('video-view')).toBeNull();
+  expect(screen.getByTestId('thumbnail')).toBeTruthy();
+  expect(players).toHaveLength(0);
+});
+test('active item plays, preloaded neighbour stays paused', async () => {
+  await render(<TrailerItem {...props} mounted active />);
+  const [fakePlayer] = players;
+  expect(fakePlayer.play).toHaveBeenCalled();
+  expect(fakePlayer.loop).toBe(true);
+  expect(fakePlayer.timeUpdateEventInterval).toBe(0.25);
+  await render(<TrailerItem {...props} mounted active={false} />);
+  const fakePlayer2 = players[1];
+  expect(fakePlayer2.play).not.toHaveBeenCalled();
+});
+test('player error shows thumbnail with "Trailer unavailable" and marks the view as errored', async () => {
+  await render(<TrailerItem {...props} mounted active />);
+  await act(async () => emitStatus('error'));
+  expect(screen.getByText(copy.trailerUnavailable)).toBeTruthy();
+  expect(screen.queryByTestId('video-view')).toBeNull();
+  expect(props.tracker.errored).toHaveBeenCalled();
+});
+test('progress and loop end feed the tracker only while active', async () => {
+  await render(<TrailerItem {...props} mounted active />);
+  const [player] = players;
+  player.duration = 40;
+  await act(async () => { player.emit('timeUpdate', { currentTime: 10 }); player.emit('playToEnd'); });
+  expect(props.tracker.progress).toHaveBeenCalledWith(0.25);
+  expect(props.tracker.ended).toHaveBeenCalledTimes(1);
+  await screen.rerender(<TrailerItem {...props} mounted active={false} />);
+  await act(async () => { player.emit('timeUpdate', { currentTime: 20 }); player.emit('playToEnd'); });
+  expect(props.tracker.progress).toHaveBeenCalledTimes(1);
+  expect(props.tracker.ended).toHaveBeenCalledTimes(1);
+});
+test('pause, mute and tap', async () => {
+  await render(<TrailerItem {...props} mounted active />);
+  const [player] = players;
+  expect(player.muted).toBe(true);
+  await screen.rerender(<TrailerItem {...props} mounted active paused muted={false} />);
+  expect(player.pause).toHaveBeenCalled();
+  expect(player.muted).toBe(false);
+  fireEvent.press(screen.getByTestId('trailer-item'));
+  expect(props.onToggleMute).toHaveBeenCalled();
+});
+test('leaving the preload window releases the player', async () => {
+  await render(<TrailerItem {...props} mounted active={false} />);
+  const [player] = players;
+  await screen.rerender(<TrailerItem {...props} mounted={false} active={false} />);
+  expect(player.release).toHaveBeenCalled();
+  expect(screen.queryByTestId('video-view')).toBeNull();
+});

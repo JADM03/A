@@ -1,0 +1,73 @@
+import type { CatalogGame, RegionPrices } from '@shared/catalog';
+import { Image } from 'expo-image';
+import { memo, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { copy } from '../copy';
+import { pickSource, type Platform } from '../feed/eligibility';
+import type { ViewTracker } from '../feed/viewTracker';
+import { TrailerPlayer } from './TrailerPlayer';
+
+export interface TrailerItemProps {
+  game: CatalogGame;
+  prices: RegionPrices;
+  height: number;
+  mounted: boolean;
+  active: boolean;
+  muted: boolean;
+  paused: boolean;
+  onToggleMute(): void;
+  tracker: ViewTracker;
+  platform: Platform;
+}
+
+function TrailerItemImpl({ game, height, mounted, active, muted, paused, onToggleMute, tracker, platform }: TrailerItemProps) {
+  const source = pickSource(game.trailer, platform);
+  // Keyed by appid so a recycled cell never inherits another game's failure.
+  const [failedId, setFailedId] = useState<number | null>(null);
+  const failed = source === null || failedId === game.appid;
+
+  // A failure is forgotten once the item leaves the preload window, so it gets another try later.
+  useEffect(() => { if (!mounted) setFailedId(null); }, [mounted]);
+  // Covers both an error while active and an item that had already failed while preloading.
+  useEffect(() => { if (active && failed) tracker.errored(); }, [active, failed, tracker]);
+
+  return (
+    <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onToggleMute}>
+      {mounted && !failed ? (
+        <TrailerPlayer
+          key={source}
+          appid={game.appid}
+          source={source}
+          thumbnail={game.trailer.thumbnail}
+          active={active}
+          paused={paused}
+          muted={muted}
+          tracker={tracker}
+          onError={() => setFailedId(game.appid)}
+        />
+      ) : (
+        <Image
+          testID="thumbnail"
+          source={{ uri: game.trailer.thumbnail }}
+          recyclingKey={game.trailer.thumbnail}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={0}
+        />
+      )}
+      {mounted && failed && (
+        <View style={styles.unavailable}>
+          <Text style={styles.unavailableText}>{copy.trailerUnavailable}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+export const TrailerItem = memo(TrailerItemImpl);
+
+const styles = StyleSheet.create({
+  item: { width: '100%', backgroundColor: '#000', overflow: 'hidden' },
+  unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  unavailableText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+});
