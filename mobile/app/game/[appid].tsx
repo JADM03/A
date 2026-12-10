@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCart } from '../../src/cart/CartProvider';
 import { ErrorState } from '../../src/components/ErrorState';
 import { PriceLine } from '../../src/components/GameOverlay';
 import { useCatalog } from '../../src/data/CatalogDataProvider';
@@ -14,6 +15,7 @@ export default function GameDetails() {
   const insets = useSafeAreaInsets();
   const catalog = useCatalog();
   const copy = useCopy();
+  const cart = useCart();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const backButton = (
@@ -38,6 +40,7 @@ export default function GameDetails() {
     );
   }
 
+  const inCart = cart.has(game.appid);
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
@@ -45,6 +48,17 @@ export default function GameDetails() {
         <View style={styles.body}>
           <Text style={styles.name}>{game.name}</Text>
           <PriceLine game={game} price={prices.prices[String(game.appid)]} currency={prices.currency} size="lg" />
+          <Pressable
+            style={[styles.cartButton, inCart && styles.cartButtonOn]}
+            onPress={() => cart.add(game, prices.prices[String(game.appid)], prices.currency)}
+            disabled={inCart}
+            accessibilityRole="button"
+            accessibilityLabel={inCart ? copy.inCart : copy.addToCart}
+            accessibilityState={{ disabled: inCart }}
+          >
+            <Ionicons name={inCart ? 'checkmark' : 'cart-outline'} size={22} color={inCart ? '#fff' : '#000'} />
+            <Text style={[styles.cartText, inCart && styles.cartTextOn]}>{inCart ? copy.inCart : copy.addToCart}</Text>
+          </Pressable>
           {game.releaseDateRaw !== '' && <Text style={styles.meta}>{game.releaseDateRaw}</Text>}
           {!game.comingSoon && <Text style={styles.meta}>{copy.reviews(game.reviewCount)}</Text>}
           <Tags items={game.genres} />
@@ -73,6 +87,10 @@ const styles = StyleSheet.create({
   header: { width: '100%', aspectRatio: 460 / 215, backgroundColor: '#111' },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
+  cartButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007', marginTop: 6 },
+  cartButtonOn: { backgroundColor: 'rgba(255,255,255,0.18)' },
+  cartText: { color: '#000', fontSize: 17, fontWeight: '700' },
+  cartTextOn: { color: '#fff' },
   meta: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   tag: { color: '#fff', fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },

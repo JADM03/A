@@ -1,10 +1,12 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { pickSource, type Platform } from '../feed/eligibility';
+import { createTapDetector } from '../feed/tap';
 import type { ViewTracker } from '../feed/viewTracker';
 import { useCopy } from '../settings/SettingsProvider';
+import { CartBurst } from './CartBurst';
 import { GameOverlay } from './GameOverlay';
 import { TrailerPlayer } from './TrailerPlayer';
 
@@ -16,13 +18,16 @@ export interface TrailerItemProps {
   active: boolean;
   muted: boolean;
   paused: boolean;
+  inCart: boolean;
   onToggleMute(): void;
+  onAddToCart(game: CatalogGame): void;
+  onToggleCart(game: CatalogGame): void;
   onInfo(appid: number): void;
   tracker: ViewTracker;
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, onToggleMute, onInfo, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, inCart, onToggleMute, onAddToCart, onToggleCart, onInfo, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
@@ -36,8 +41,20 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
     if (active && failed && tracker.currentAppid === game.appid) tracker.errored();
   }, [active, failed, tracker, game.appid]);
 
+  const [burst, setBurst] = useState(0);
+  // The detector always calls the latest handlers, so it only has to be recreated per game.
+  const handlers = useRef({ onToggleMute, onAddToCart });
+  handlers.current = { onToggleMute, onAddToCart };
+  const detector = useMemo(() => createTapDetector({
+    onSingle: () => handlers.current.onToggleMute(),
+    onDouble: () => { handlers.current.onAddToCart(game); setBurst((n) => n + 1); },
+  }), [game]);
+  // A pending single tap must not toggle the sound after unmount or once the item is no longer active.
+  useEffect(() => { if (!active) detector.cancel(); }, [active, detector]);
+  useEffect(() => detector.cancel, [detector]);
+
   return (
-    <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onToggleMute}>
+    <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={detector.tap}>
       {/* Landscape trailers are shown whole; a blurred, darkened copy of the cover fills the rest. */}
       <Image
         testID="backdrop"
@@ -81,8 +98,11 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         price={prices.prices[String(game.appid)]}
         currency={prices.currency}
         muted={muted}
+        inCart={inCart}
+        onToggleCart={() => onToggleCart(game)}
         onInfo={() => onInfo(game.appid)}
       />
+      <CartBurst trigger={burst} />
     </Pressable>
   );
 }

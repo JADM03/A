@@ -2,10 +2,12 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform as RNPlatform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCart } from '../src/cart/CartProvider';
 import { EmptyState } from '../src/components/EmptyState';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedList } from '../src/components/FeedList';
 import { FilterBar } from '../src/components/FilterBar';
+import { HeaderActions } from '../src/components/HeaderActions';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import { FEED_CONFIG } from '../src/feed/config';
@@ -40,6 +42,7 @@ function Feed({ data }: { data: CatalogData }) {
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { count } = useCart();
   const { profile, record, markSeen } = useProfile();
   const [filter, setFilter] = useState<FeedFilter>({ kind: 'all' });
   const { items, loadMore } = useFeed({ data, profile, filter, platform });
@@ -86,7 +89,10 @@ function Feed({ data }: { data: CatalogData }) {
         <EmptyState message={emptyMessage(copy, data, filter, platform)} />
       )}
       <View style={[styles.filters, { top: insets.top }]}>
-        <FilterBar chips={chips} selected={filter} onSelect={onSelectFilter} />
+        <View style={styles.chips}>
+          <FilterBar chips={chips} selected={filter} onSelect={onSelectFilter} />
+        </View>
+        <HeaderActions count={count} onCart={() => router.push('/cart')} onSettings={() => router.push('/settings')} />
       </View>
     </View>
   );
@@ -95,5 +101,6 @@ function Feed({ data }: { data: CatalogData }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
-  filters: { position: 'absolute', left: 0, right: 0 },
+  filters: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
+  chips: { flex: 1, minWidth: 0 },
 });

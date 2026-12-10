@@ -5,12 +5,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
+import { CartButton } from './CartButton';
 
 interface Props {
   game: CatalogGame;
   price?: PriceEntry;
   currency: string;
   muted: boolean;
+  inCart: boolean;
+  onToggleCart(): void;
   onInfo(): void;
 }
 
@@ -33,7 +36,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   );
 }
 
-export function GameOverlay({ game, price, currency, muted, onInfo }: Props) {
+export function GameOverlay({ game, price, currency, muted, inCart, onToggleCart, onInfo }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   return (
@@ -50,6 +53,7 @@ export function GameOverlay({ game, price, currency, muted, onInfo }: Props) {
         {game.releaseDateRaw !== '' && <Text style={styles.date}>{game.releaseDateRaw}</Text>}
       </View>
       <View style={[styles.actions, { bottom: insets.bottom + 24 }]}>
+        <CartButton inCart={inCart} onPress={onToggleCart} />
         {/* Not pressable on purpose: a tap falls through to the trailer, which toggles the sound. */}
         <View style={[styles.action, styles.noTouch]} accessibilityLabel={muted ? copy.soundOff : copy.soundOn}>
           <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color="#fff" />

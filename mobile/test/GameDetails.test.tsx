@@ -60,3 +60,11 @@ test('unknown appid shows not found with a way back', async () => {
   await fireEvent.press(screen.getByLabelText('Back'));
   expect(mockBack).toHaveBeenCalled();
 });
+
+test('the details button adds the game to the cart and then shows it is in the cart', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  await fireEvent.press(await screen.findByLabelText(copy.addToCart));
+  expect(screen.getByLabelText(copy.inCart)).toBeTruthy();
+  expect(screen.queryByLabelText(copy.addToCart)).toBeNull();
+});

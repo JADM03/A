@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithSettings as render } from './helpers';
 import { Platform } from 'react-native';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
@@ -10,9 +10,10 @@ import { ProfileProvider } from '../src/feed/ProfileProvider';
 import { catalog, prices, seeded } from './fixtures';
 import { fakeFetch, memoryStore } from './helpers';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 const catalogWithoutUpcoming = catalog.filter((g) => !g.comingSoon);
@@ -30,7 +31,7 @@ function renderFeedScreen({ catalog: games, fetchFn, profileStore = memoryStore(
 }
 
 let random: jest.SpyInstance;
-beforeEach(() => { random = jest.spyOn(Math, 'random').mockImplementation(seeded(7)); });
+beforeEach(() => { mockPush.mockClear(); random = jest.spyOn(Math, 'random').mockImplementation(seeded(7)); });
 afterEach(() => random.mockRestore());
 
 test('filter with no matches shows the empty state and chips stay usable', async () => {
@@ -94,5 +95,36 @@ describe('on web', () => {
     await fireEvent.press(await screen.findByText(copy.chips.upcoming));
     expect(screen.getByText(copy.noMatches)).toBeTruthy();
     expect(screen.queryByText(copy.webPlaybackSoon)).toBeNull();
+  });
+});
+
+describe('cart header', () => {
+  afterEach(() => jest.useRealTimers());
+
+  test('shows the cart count after a double tap and navigates to cart and settings', async () => {
+    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
+    await screen.findByText(copy.chips.all);
+    expect(screen.queryByText('1')).toBeNull();
+    await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+    jest.useFakeTimers();
+    const [first] = screen.getAllByTestId('trailer-item');
+    await fireEvent.press(first);
+    await fireEvent.press(first);
+    await act(async () => { jest.advanceTimersByTime(300); });
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByLabelText(`${copy.cart} (1)`)).toBeTruthy();
+    // The overlay button now offers to remove the game.
+    expect(screen.getAllByLabelText(copy.removeFromCart)).toHaveLength(1);
+    await fireEvent.press(screen.getByLabelText(`${copy.cart} (1)`));
+    expect(mockPush).toHaveBeenCalledWith('/cart');
+    await fireEvent.press(screen.getByLabelText(copy.settings));
+    expect(mockPush).toHaveBeenCalledWith('/settings');
+  });
+
+  test('without items the cart has no badge', async () => {
+    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
+    await screen.findByText(copy.chips.all);
+    expect(screen.getByRole('button', { name: copy.cart })).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
   });
 });

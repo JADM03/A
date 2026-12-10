@@ -122,7 +122,7 @@ import type { Settings } from '../src/settings/settings';
 
 export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false };
 
-/** render() inside a SettingsProvider that starts in English and never touches real storage. */
+/** render() inside Settings, Profile and Cart providers that start in English and empty, and never touch real storage. */
 export function renderWithSettings(ui: React.ReactElement, options?: Parameters<typeof import('@testing-library/react-native').render>[1]) {
   const { render } = require('@testing-library/react-native') as typeof import('@testing-library/react-native');
   const { SettingsProvider } = require('../src/settings/SettingsProvider') as typeof import('../src/settings/SettingsProvider');
@@ -130,7 +130,11 @@ export function renderWithSettings(ui: React.ReactElement, options?: Parameters<
   return render(ui, {
     ...options,
     wrapper: function SettingsWrapper({ children }: { children: React.ReactNode }) {
-      return React.createElement(SettingsProvider, { initial: enSettings, store: memoryStore(), children });
+      const { ProfileProvider } = require('../src/feed/ProfileProvider') as typeof import('../src/feed/ProfileProvider');
+      const { CartProvider } = require('../src/cart/CartProvider') as typeof import('../src/cart/CartProvider');
+      const cart = React.createElement(CartProvider, { store: memoryStore(), children });
+      const profile = React.createElement(ProfileProvider, { store: memoryStore(), children: cart });
+      return React.createElement(SettingsProvider, { initial: enSettings, store: memoryStore(), children: profile });
     },
   });
 }

@@ -3,6 +3,7 @@ import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useCart } from '../cart/CartProvider';
 import type { Platform } from '../feed/eligibility';
 import { activeIndexFor, alignedPageFor, isMounted } from '../feed/pager';
 import type { ViewTracker } from '../feed/viewTracker';
@@ -31,6 +32,7 @@ const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
 export function FeedList({ items, prices, platform, active, muted, paused, tracker, onActiveChange, onToggleMute, onInfo, listKey }: Props) {
+  const { has, add, toggle } = useCart();
   const [height, setHeight] = useState(0);
   const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
 
@@ -96,6 +98,9 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
     webTimer.current = setTimeout(() => settle(y), WEB_SETTLE_MS);
   }, [settle]);
 
+  const onAddToCart = useCallback((g: CatalogGame) => add(g, prices.prices[String(g.appid)], prices.currency), [add, prices]);
+  const onToggleCart = useCallback((g: CatalogGame) => toggle(g, prices.prices[String(g.appid)], prices.currency), [toggle, prices]);
+
   const renderItem = useCallback(({ item, index }: ListRenderItemInfo<CatalogGame>) => (
     <TrailerItem
       game={item}
@@ -105,12 +110,15 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
       active={index === active}
       muted={muted}
       paused={paused}
+      inCart={has(item.appid)}
       onToggleMute={onToggleMute}
+      onAddToCart={onAddToCart}
+      onToggleCart={onToggleCart}
       onInfo={onInfo}
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, onToggleMute, onInfo, tracker, platform]);
+  ), [prices, height, active, muted, paused, has, onAddToCart, onToggleCart, onToggleMute, onInfo, tracker, platform]);
 
   return (
     <View style={styles.container} onLayout={onLayout} testID="feed-list">
@@ -121,7 +129,7 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
           data={items}
           renderItem={renderItem}
           keyExtractor={keyFor}
-          extraData={renderItem} // changes whenever active/muted/paused/height change
+          extraData={renderItem} // changes whenever active/muted/paused/height/cart change
           pagingEnabled
           decelerationRate="fast"
           showsVerticalScrollIndicator={false}
