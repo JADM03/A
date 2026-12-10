@@ -1,4 +1,5 @@
 import type { GameGroup } from '../../shared/catalog.js';
+import { SUPPORTED_REGIONS } from '../../shared/regions.js';
 
 export interface IngestConfig {
   regions: string[];
@@ -18,7 +19,7 @@ export interface IngestConfig {
 }
 
 export const CONFIG: IngestConfig = {
-  regions: ['us', 'gb', 'es', 'mx', 'br', 'ar', 'cl', 'co', 'pe', 'ca', 'au', 'jp', 'pl'],
+  regions: [...SUPPORTED_REGIONS],
   baseCc: 'us',
   lang: 'english',
   pool: { new: 700, sale: 600, upcoming: 300 },
