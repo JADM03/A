@@ -8,7 +8,7 @@ export interface Profile {
   seen: number[];
 }
 
-export type SignalKind = 'complete' | 'replay' | 'cart' | 'filter' | 'skip';
+export type SignalKind = 'complete' | 'replay' | 'interest' | 'cart' | 'filter' | 'skip';
 
 export function emptyProfile(): Profile {
   return { version: 1, weights: {}, signalCount: 0, seen: [] };

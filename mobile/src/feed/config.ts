@@ -7,7 +7,10 @@ export const FEED_CONFIG = {
   exploitTopK: 40,
   skipMs: 2000,
   completeRatio: 0.9,
-  deltas: { complete: 1, replay: 1.5, cart: 3, filter: 0.5, skip: -0.5 },
+  /** Watching this long, or this share of a trailer, counts as a light sign of interest. */
+  interestMs: 8000,
+  interestRatio: 0.5,
+  deltas: { complete: 1, replay: 1.5, interest: 0.5, cart: 3, filter: 0.5, skip: -0.5 },
   weightMin: -5,
   weightMax: 10,
   seenLimit: 300,
