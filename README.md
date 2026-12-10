@@ -6,7 +6,8 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 
 - **Diseño (aprobado):** [docs/specs/2026-12-01-gamefeed-design.md](docs/specs/2026-12-01-gamefeed-design.md)
 - **Plan 1 de 4 — Ingesta de Steam:** [docs/plans/2026-12-01-ingesta-steam.md](docs/plans/2026-12-01-ingesta-steam.md)
-- Planes pendientes: 2 — feed, filtros y personalización · 3 — carrito, usuarios, región, idioma y "Llevar a Steam" · 4 — notificaciones y distribución.
+- **Plan 2 de 4 — Feed, filtros y personalización:** [docs/plans/2026-12-10-feed-filtros-personalizacion.md](docs/plans/2026-12-10-feed-filtros-personalizacion.md)
+- Planes pendientes: 3 — carrito, usuarios, región, idioma y "Llevar a Steam" · 4 — notificaciones y distribución.
 
 ## Estado (2026-12-10)
 
