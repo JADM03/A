@@ -1,0 +1,43 @@
+import type { CatalogGame, RegionPrices } from '@shared/catalog';
+import { isOnSale } from './eligibility';
+
+export type FeedFilter =
+  | { kind: 'all' }
+  | { kind: 'sale' }
+  | { kind: 'new' }
+  | { kind: 'upcoming' }
+  | { kind: 'genre'; genre: string };
+
+const EXCLUDED_GENRES = new Set(['Early Access', 'Free To Play']);
+
+export function matchesFilter(game: CatalogGame, filter: FeedFilter, prices: RegionPrices): boolean {
+  switch (filter.kind) {
+    case 'all': return true;
+    case 'sale': return isOnSale(game, prices);
+    case 'new': return game.groups.includes('new');
+    case 'upcoming': return game.comingSoon;
+    case 'genre': return game.genres.includes(filter.genre);
+  }
+}
+
+export function filterKey(f: FeedFilter): string {
+  return f.kind === 'genre' ? `genre:${f.genre}` : f.kind;
+}
+
+export function buildChips(games: CatalogGame[], maxGenres = 8): FeedFilter[] {
+  const counts = new Map<string, number>();
+  for (const g of games) {
+    for (const genre of g.genres) {
+      if (EXCLUDED_GENRES.has(genre)) continue;
+      counts.set(genre, (counts.get(genre) ?? 0) + 1);
+    }
+  }
+  const ranked = [...counts.keys()]
+    .filter((genre) => genre !== 'Indie')
+    .sort((a, b) => (counts.get(b)! - counts.get(a)!) || a.localeCompare(b));
+  const genres = (counts.has('Indie') ? ['Indie', ...ranked] : ranked).slice(0, maxGenres);
+  return [
+    { kind: 'all' }, { kind: 'sale' }, { kind: 'new' }, { kind: 'upcoming' },
+    ...genres.map((genre): FeedFilter => ({ kind: 'genre', genre })),
+  ];
+}
