@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNetwork } from '../net/NetworkProvider';
 
 export const TOAST_MS = 4000;
 
@@ -15,6 +16,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 /** One toast at a time: a new one replaces the current one; each lasts TOAST_MS. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { offline } = useNetwork();
   const [toast, setToast] = useState<Shown | null>(null);
   const [offset, setOffset] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -36,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {toast && (
+      {toast && !offline && (
         <View testID="toast-wrap" style={[styles.wrap, { bottom: insets.bottom + 16 + offset }]}>
           <View key={toast.id} style={styles.toast} accessibilityLiveRegion="polite">
             <Text style={styles.message}>{toast.message}</Text>

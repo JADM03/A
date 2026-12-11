@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { ToastProvider, useToast, useToastOffset } from '../src/components/Toast';
+import { NetworkProvider } from '../src/net/NetworkProvider';
 import { renderWithSettings as render } from './helpers';
 
 function Trigger({ onAction }: { onAction?: () => void }) {
@@ -54,4 +55,14 @@ test('a focused screen can raise the toast above its controls, and it drops back
   expect(bottom()).toBe(200 + 16);
   await screen.rerender(tree(false));
   expect(bottom()).toBe(16);
+});
+
+test('no toast is shown above the offline screen', async () => {
+  let cb: ((s: { isConnected: boolean; isInternetReachable: boolean }) => void) | null = null;
+  const source = { subscribe: (fn: typeof cb) => { cb = fn; return () => {}; }, refresh: async () => {} };
+  await render(<NetworkProvider source={source as never}><ToastProvider><Trigger /></ToastProvider></NetworkProvider>);
+  await fireEvent.press(screen.getByText('one'));
+  expect(screen.getByText('first')).toBeTruthy();
+  await act(async () => { cb?.({ isConnected: false, isInternetReachable: false }); });
+  expect(screen.queryByText('first')).toBeNull();
 });
