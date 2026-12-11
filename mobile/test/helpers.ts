@@ -236,3 +236,45 @@ export function fakeSettingsRemote(initial: Record<string, RemoteSettings> = {},
   };
   return remote;
 }
+
+import type { Folder, SavedGame, SavedState } from '../src/saved/saved';
+import type { SavedRemote } from '../src/saved/savedRemote';
+
+export interface FakeSavedRemote extends SavedRemote {
+  /** Server-side saved state by uid; push writes here. */
+  data: Record<string, SavedState>;
+  /** Appids and folder ids of each successful push, in order. */
+  pushed: Array<{ games: number[]; folders: string[] }>;
+  /** Uids of each pull, in order. */
+  pulls: string[];
+  fail: boolean;
+}
+
+export function fakeSavedRemote(initial: Record<string, SavedState> = {}, opts: { fail?: boolean } = {}): FakeSavedRemote {
+  const remote: FakeSavedRemote = {
+    data: { ...initial },
+    pushed: [], pulls: [],
+    fail: opts.fail ?? false,
+    async pull(uid) {
+      remote.pulls.push(uid);
+      if (remote.fail) throw new Error('remote unavailable');
+      const s = remote.data[uid];
+      return { games: { ...(s?.games ?? {}) }, folders: { ...(s?.folders ?? {}) } };
+    },
+    async push(uid, p: { games: SavedGame[]; folders: Folder[] }) {
+      if (remote.fail) throw new Error('remote unavailable');
+      const s = remote.data[uid] ?? { games: {}, folders: {} };
+      const games = { ...s.games };
+      const folders = { ...s.folders };
+      for (const g of p.games) games[String(g.appid)] = { ...g };
+      for (const f of p.folders) folders[f.id] = { ...f };
+      remote.data[uid] = { games, folders };
+      remote.pushed.push({ games: p.games.map((g) => g.appid), folders: p.folders.map((f) => f.id) });
+    },
+  };
+  return remote;
+}
+
+export function savedGame(appid: number, overrides: Partial<SavedGame> = {}): SavedGame {
+  return { appid, name: 'Game', headerImage: '', savedAt: 0, folders: [], updatedAt: 0, deleted: false, ...overrides };
+}

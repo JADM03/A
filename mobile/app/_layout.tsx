@@ -4,6 +4,7 @@ import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';
+import { SavedProvider } from '../src/saved/SavedProvider';
 import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider';
 
 function RegionalApp() {
@@ -12,8 +13,10 @@ function RegionalApp() {
     <CatalogDataProvider region={settings.region}>
       <ProfileProvider>
         <CartProvider>
-          <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }} />
+          <SavedProvider>
+            <StatusBar style="light" />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }} />
+          </SavedProvider>
         </CartProvider>
       </ProfileProvider>
     </CatalogDataProvider>
