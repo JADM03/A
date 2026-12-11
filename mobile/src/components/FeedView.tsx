@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform as RNPlatform, StyleSheet, View } from 'react-native';
 import type { CatalogData } from '../data/catalogClient';
 import { FEED_CONFIG } from '../feed/config';
@@ -27,7 +27,13 @@ export function FeedView({ data, filter, focused, emptyMessage }: Props) {
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const router = useRouter();
   const { profile, record, markSeen } = useProfile();
-  const { items, loadMore } = useFeed({ data, profile, filter, platform });
+  const { items: built, loadMore } = useFeed({ data, profile, filter, platform });
+  // A game hidden elsewhere (Discover) leaves the list as it is shown, without rebuilding it or losing the position.
+  const items = useMemo(() => {
+    if (profile.hidden.length === 0) return built;
+    const hidden = new Set(profile.hidden);
+    return built.filter((g) => !hidden.has(g.appid));
+  }, [built, profile.hidden]);
   const { muted, toggleMute } = useMute();
   const [tracker] = useState(() => new ViewTracker());
   const paused = usePlaybackPaused(focused);
