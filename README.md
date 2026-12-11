@@ -5,18 +5,20 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 ## Documentos
 
 - **Diseño (aprobado):** [docs/specs/2026-12-01-gamefeed-design.md](docs/specs/2026-12-01-gamefeed-design.md)
-- **Plan 1 de 4 — Ingesta de Steam:** [docs/plans/2026-12-01-ingesta-steam.md](docs/plans/2026-12-01-ingesta-steam.md)
-- **Plan 2 de 4 — Feed, filtros y personalización:** [docs/plans/2026-12-10-feed-filtros-personalizacion.md](docs/plans/2026-12-10-feed-filtros-personalizacion.md)
-- **Plan 3 de 4 — Carrito, usuarios, región, idioma y "Llevar a Steam":** [docs/plans/2026-12-10-carrito-usuarios-region-idioma.md](docs/plans/2026-12-10-carrito-usuarios-region-idioma.md)
+- **Plan 1 de 5 — Ingesta de Steam:** [docs/plans/2026-12-01-ingesta-steam.md](docs/plans/2026-12-01-ingesta-steam.md)
+- **Plan 2 de 5 — Feed, filtros y personalización:** [docs/plans/2026-12-10-feed-filtros-personalizacion.md](docs/plans/2026-12-10-feed-filtros-personalizacion.md)
+- **Plan 3 de 5 — Carrito, usuarios, región, idioma y "Llevar a Steam":** [docs/plans/2026-12-10-carrito-usuarios-region-idioma.md](docs/plans/2026-12-10-carrito-usuarios-region-idioma.md)
+- **Plan 4 de 5 — Gestos, guardados, Discover, búsqueda y "Sin conexión":** [docs/plans/2026-12-10-cambios-tras-plan-3.md](docs/plans/2026-12-10-cambios-tras-plan-3.md) (diseño: [docs/specs/2026-12-10-cambios-tras-plan-3-design.md](docs/specs/2026-12-10-cambios-tras-plan-3-design.md))
 - **Configuración de Firebase:** [docs/firebase-setup.md](docs/firebase-setup.md)
-- Planes pendientes: 4 — notificaciones y distribución.
+- Planes pendientes: 5 — notificaciones y distribución.
 
-## Estado (2026-12-10)
+## Estado (2026-12-11)
 
 - [x] Diseño definido y aprobado.
 - [x] Plan 1 — ingesta de Steam: implementada, en `main` y publicando datos cada 6 horas en GitHub Pages.
 - [x] Plan 2 — feed, filtros y personalización: app Expo en `mobile/` con feed vertical de tráilers, filtros por categoría, personalización en el dispositivo y ficha ampliada.
 - [x] Plan 3 — carrito, usuarios, región, idioma y "Llevar a Steam": carrito propio sincronizado con cuenta de Firebase, ajustes de región e idioma, y recorrido guiado hacia el carrito de Steam.
+- [x] Plan 4 — gestos, guardados, Discover, búsqueda y "Sin conexión": toque para pausar, botón de silencio, guardados con carpetas, pestañas "Para ti" y "Descubrir", búsqueda con feed por categoría y pantalla sin conexión con reintento automático.
 
 ## Puesta en marcha
 
@@ -39,7 +41,13 @@ Para ejecutar la ingesta en local, desde `ingest/`: `npx tsx src/main.ts --data 
 
 ## App (`mobile/`)
 
-App Expo (React Native + TypeScript) con el feed de tráilers. Descarga el catálogo y los precios de la región elegida (por defecto la del dispositivo, y se puede cambiar en Ajustes junto con el idioma, inglés o español) desde GitHub Pages, los guarda para usarlos sin conexión y personaliza el feed según lo que ves (el perfil se guarda solo en el dispositivo). El carrito se guarda en el dispositivo y se sincroniza entre dispositivos cuando hay una cuenta.
+App Expo (React Native + TypeScript) con el feed de tráilers. Descarga el catálogo y los precios de la región desde GitHub Pages y personaliza el feed según lo que ves (el perfil se guarda solo en el dispositivo). La app necesita conexión: sin red muestra una pantalla "Sin conexión" y reintenta sola en cuanto vuelve la red (también hay un botón "Reintentar"). La región y el idioma se leen de la cuenta al iniciar sesión (por defecto los del dispositivo) y se cambian en Ajustes.
+
+- **Gestos:** un toque pausa o reanuda el tráiler, un botón aparte activa o quita el sonido y el doble toque añade el juego al carrito.
+- **Pestañas:** "Para ti" (feed personalizado) y "Descubrir".
+- **Búsqueda:** por nombre de juego; también sugiere categorías, y al elegir una se abre un feed aparte de esa categoría sin perder el sitio en "Para ti".
+- **Descubrir:** una cola de 12 juegos fuera de tus gustos, con "Me interesa", "No me interesa" y "Saltar". Deslizar hacia arriba equivale a "No me interesa", y "Deshacer" recupera la última decisión.
+- **Guardados:** el botón "Guardar" del lateral guarda el juego sin comprarlo, en "Todos los guardados" o en carpetas propias (con la carpeta de sistema "Me interesa"). Se ven en la pantalla "Guardados" (🔖 en la cabecera).
 
 Para ejecutarla (requiere Node.js 22 LTS):
 
@@ -54,9 +62,9 @@ npx expo start
 
 ## Cuenta y carrito
 
-- **Cuenta anónima:** al abrir la app se crea una cuenta anónima de Firebase, sin pedir nada. Con ella el carrito ya se guarda en la nube. Si Firebase no está configurado o no hay conexión, la app funciona igual, solo en el dispositivo (ver [docs/firebase-setup.md](docs/firebase-setup.md)).
+- **Cuenta anónima:** al abrir la app se crea una cuenta anónima de Firebase, sin pedir nada. Con ella el carrito ya se guarda en la nube. Los guardados y las carpetas también se sincronizan con la cuenta. Si Firebase no está configurado, la app funciona solo en el dispositivo (ver [docs/firebase-setup.md](docs/firebase-setup.md)).
 - **Registro opcional:** desde Ajustes se puede crear una cuenta con correo y contraseña (o iniciar sesión en una existente). Así el carrito se recupera en otro dispositivo o tras reinstalar la app.
-- **Carrito sincronizado:** se añade con doble toque o con el botón del carrito, se guarda en el dispositivo y se sincroniza con la cuenta cuando hay conexión.
+- **Carrito sincronizado:** se añade con doble toque, se guarda en el dispositivo y se sincroniza con la cuenta cuando hay conexión.
 - **"Llevar a Steam":** es un recorrido guiado, no un solo toque. Steam no ofrece una API pública para rellenar su carrito, así que la app abre cada juego en un navegador embebido para que lo añadas tú a tu carrito de Steam y termines en él. Con una API oficial sería un solo toque.
 
 Tests, desde `mobile/`: `npx jest` (y `npx tsc --noEmit` para comprobar los tipos).

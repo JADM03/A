@@ -2,7 +2,7 @@
 
 > Fecha: 2026-12-10. Parte del diseño general `docs/specs/2026-12-01-gamefeed-design.md`, que sigue vigente salvo donde este documento lo cambia.
 >
-> **Estado: APROBADO (2026-12-10).** Plan de implementación: `docs/plans/2026-12-10-cambios-tras-plan-3.md` (plan 4 de 5). Las notificaciones y la distribución pasan a ser el plan 5.
+> **Estado: IMPLEMENTADO (2026-12-11)** (aprobado el 2026-12-10). Plan de implementación: `docs/plans/2026-12-10-cambios-tras-plan-3.md` (plan 4 de 5). Las notificaciones y la distribución pasan a ser el plan 5.
 
 ## 1. Intención y porqué
 

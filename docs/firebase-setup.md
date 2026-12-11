@@ -36,6 +36,10 @@ GameFeed usa Firebase para guardar el carrito y los ajustes de cada persona en l
 
 Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}` y su carrito) y validan los tipos básicos de lo que se guarda.
 
+## Actualizar las reglas tras el plan 4
+
+Si ya publicaste las reglas del paso 5, vuelve a publicarlas: copia **entero** el archivo `firebase/firestore.rules` en Firestore → **Reglas** → **Publicar**. Sin esto, Firestore rechazaría los juegos guardados, las carpetas y los nuevos campos de ajustes (`regionChosen`, `languageChosen`), y esos datos no se sincronizarían.
+
 ## 6. Pegar la configuración en la app
 
 Abre `mobile/src/firebase/config.ts` y sustituye **solo los valores** `REPLACE_...` por los del objeto que copiaste en el paso 2. No borres `export` ni la última línea (`isFirebaseConfigured`): sin ellas la app cree que Firebase no está configurado y no deja registrarse. Ejemplo:
