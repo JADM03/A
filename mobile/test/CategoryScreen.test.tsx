@@ -57,6 +57,12 @@ test('unknown key shows the empty message with back', async () => {
   expect(screen.getByRole('button', { name: copy.back })).toBeTruthy();
 });
 
+test('a failed load shows the error state with a back button', async () => {
+  await renderApp('/category/all', { failFetch: true });
+  expect(await screen.findByText(copy.loadError)).toBeTruthy();
+  expect(screen.getByRole('button', { name: copy.back })).toBeTruthy();
+});
+
 test('watching here changes the profile while the For you list and its position stay the same', async () => {
   const profileStore = memoryStore();
   const { unmount } = await renderApp('/', { profileStore });

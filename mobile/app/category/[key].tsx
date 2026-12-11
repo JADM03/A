@@ -45,7 +45,7 @@ export default function CategoryScreen() {
   if (catalog.status === 'loading') {
     return <View style={styles.center}><ActivityIndicator color="#fff" size="large" />{header}</View>;
   }
-  if (catalog.status === 'error') return <ErrorState onRetry={catalog.retry} />;
+  if (catalog.status === 'error') return <View style={styles.screen}><ErrorState onRetry={catalog.retry} />{header}</View>;
 
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   return (

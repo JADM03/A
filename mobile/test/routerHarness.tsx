@@ -20,9 +20,9 @@ import type { KeyValueStore } from '../src/data/catalogClient';
 const pricesUs: RegionPrices = { ...prices, region: 'us', currency: 'USD' };
 
 /** Renders the real router (index, search, category, game) inside the app providers, English and in memory. */
-export function renderApp(initialUrl: string, { games = catalog, profileStore = memoryStore() }: { games?: CatalogGame[]; profileStore?: KeyValueStore } = {}) {
+export function renderApp(initialUrl: string, { games = catalog, profileStore = memoryStore(), failFetch = false }: { games?: CatalogGame[]; profileStore?: KeyValueStore; failFetch?: boolean } = {}) {
   const routes = { '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs };
-  const fetchFn = fakeFetch(routes);
+  const fetchFn = failFetch ? fakeFetch({}) : fakeFetch(routes);
   const catalogStore = memoryStore();
   const settingsStore = memoryStore();
   const cartStore = memoryStore();
