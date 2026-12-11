@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { MAX_FOLDER_NAME } from '../saved/saved';
+import { useCopy } from '../settings/SettingsProvider';
+
+interface Props {
+  visible: boolean;
+  title: string;
+  initial?: string;
+  onSubmit(text: string): void;
+  onCancel(): void;
+}
+
+/** Small centered dialog with one text field; used where Alert.prompt does not exist (Android, web). */
+export function TextPrompt({ visible, title, initial = '', onSubmit, onCancel }: Props) {
+  const copy = useCopy();
+  const [text, setText] = useState(initial);
+  useEffect(() => { if (visible) setText(initial); }, [visible, initial]);
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.backdrop}>
+        <View style={styles.dialog}>
+          <Text style={styles.title}>{title}</Text>
+          <TextInput
+            style={styles.input}
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={() => onSubmit(text)}
+            placeholder={copy.folderName}
+            placeholderTextColor="rgba(255,255,255,0.5)"
+            maxLength={MAX_FOLDER_NAME}
+            autoFocus
+            returnKeyType="done"
+          />
+          <View style={styles.buttons}>
+            <Pressable style={styles.button} onPress={onCancel} accessibilityRole="button">
+              <Text style={styles.cancelText}>{copy.cancel}</Text>
+            </Pressable>
+            <Pressable style={[styles.button, styles.primary]} onPress={() => onSubmit(text)} accessibilityRole="button">
+              <Text style={styles.doneText}>{copy.done}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', padding: 24 },
+  dialog: { width: '100%', maxWidth: 360, gap: 12, padding: 16, borderRadius: 16, backgroundColor: '#1a1a1a' },
+  title: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  input: { color: '#fff', fontSize: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)' },
+  buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10 },
+  primary: { backgroundColor: '#a4d007' },
+  cancelText: { color: '#fff', fontSize: 16 },
+  doneText: { color: '#000', fontSize: 16, fontWeight: '700' },
+});

@@ -23,6 +23,8 @@ export interface SavedApi {
   /** Saves or unsaves; returns what "Undo" needs. */
   toggle(game: CatalogGame): { saved: boolean; undo(): void };
   save(game: CatalogGame, folders?: string[]): void;
+  /** Removes a saved game by id (works for games no longer in the catalog). */
+  unsave(appid: number): void;
   setFolders(appid: number, folders: string[]): void;
   /** Id of the new folder or of the existing one with that name; null when the name is not valid. */
   createFolder(name: string): string | null;
@@ -231,6 +233,7 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
   }, [run, act, now]);
 
   const save = useCallback((game: CatalogGame, folders?: string[]) => { run({ kind: 'save', game, folders, now: now() }); }, [run, now]);
+  const unsave = useCallback((appid: number) => { act({ type: 'unsave', appid, now: now() }); }, [act, now]);
   const setFolders = useCallback((appid: number, folders: string[]) => { act({ type: 'setFolders', appid, folders, now: now() }); }, [act, now]);
   const createFolder = useCallback((name: string): string | null => {
     const clean = normalizeFolderName(name);
@@ -250,8 +253,8 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
   const value = useMemo<SavedApi>(() => ({
     state,
     isSaved: (appid) => isSaved(state, appid),
-    toggle, save, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested,
-  }), [state, toggle, save, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested]);
+    toggle, save, unsave, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested,
+  }), [state, toggle, save, unsave, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested]);
 
   return <SavedContext.Provider value={value}>{children}</SavedContext.Provider>;
 }

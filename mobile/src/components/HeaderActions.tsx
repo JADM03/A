@@ -4,14 +4,18 @@ import { useCopy } from '../settings/SettingsProvider';
 
 interface Props {
   count: number;
+  onSaved(): void;
   onCart(): void;
   onSettings(): void;
 }
 
-export function HeaderActions({ count, onCart, onSettings }: Props) {
+export function HeaderActions({ count, onSaved, onCart, onSettings }: Props) {
   const copy = useCopy();
   return (
     <View style={styles.row}>
+      <Pressable style={styles.button} onPress={onSaved} accessibilityRole="button" accessibilityLabel={copy.savedTitle} hitSlop={6}>
+        <Ionicons name="bookmark-outline" size={22} color="#fff" />
+      </Pressable>
       <Pressable
         style={styles.button}
         onPress={onCart}

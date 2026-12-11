@@ -99,7 +99,7 @@ function Feed({ data }: { data: CatalogData }) {
         <View style={styles.chips}>
           <FilterBar chips={chips} selected={filter} onSelect={onSelectFilter} />
         </View>
-        <HeaderActions count={count} onCart={() => router.push('/cart')} onSettings={() => router.push('/settings')} />
+        <HeaderActions count={count} onSaved={() => router.push('/saved')} onCart={() => router.push('/cart')} onSettings={() => router.push('/settings')} />
       </View>
     </View>
   );

@@ -15,14 +15,16 @@ test('burst renders only after a trigger, never takes touches, and replays on ea
 });
 
 test('header shows the count badge only when the cart has items and routes presses', async () => {
-  const onCart = jest.fn(), onSettings = jest.fn();
-  await render(<HeaderActions count={0} onCart={onCart} onSettings={onSettings} />);
+  const onCart = jest.fn(), onSettings = jest.fn(), onSaved = jest.fn();
+  await render(<HeaderActions onSaved={onSaved} count={0} onCart={onCart} onSettings={onSettings} />);
   expect(screen.getByLabelText(copy.cart)).toBeTruthy();
   expect(screen.queryByText('0')).toBeNull();
-  await screen.rerender(<HeaderActions count={3} onCart={onCart} onSettings={onSettings} />);
+  await screen.rerender(<HeaderActions onSaved={onSaved} count={3} onCart={onCart} onSettings={onSettings} />);
   expect(screen.getByText('3')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText(`${copy.cart} (3)`));
   await fireEvent.press(screen.getByLabelText(copy.settings));
+  await fireEvent.press(screen.getByLabelText(copy.savedTitle));
+  expect(onSaved).toHaveBeenCalledTimes(1);
   expect(onCart).toHaveBeenCalledTimes(1);
   expect(onSettings).toHaveBeenCalledTimes(1);
 });

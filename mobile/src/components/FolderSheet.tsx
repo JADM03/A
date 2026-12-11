@@ -121,6 +121,13 @@ export function SaveActionProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Opens the folder sheet for a game without changing whether it is saved. */
+export function useFolderSheet(): (game: CatalogGame) => void {
+  const ctx = useContext(SaveActionContext);
+  if (!ctx) throw new Error('useFolderSheet must be used inside <SaveActionProvider>');
+  return ctx.open;
+}
+
 /** Saves or unsaves a game and shows the matching toast ("Choose folder" or "Undo"). */
 export function useSaveAction(): (game: CatalogGame) => void {
   const ctx = useContext(SaveActionContext);
