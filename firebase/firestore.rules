@@ -29,6 +29,34 @@ service cloud.firestore {
           && request.resource.data.deleted is bool;
         allow delete: if isOwner(uid);
       }
+
+      match /saved/{appid} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['appid', 'name', 'headerImage', 'savedAt', 'folders', 'updatedAt', 'deleted'])
+          && request.resource.data.appid is number
+          && string(request.resource.data.appid) == appid
+          && request.resource.data.name is string && request.resource.data.name.size() < 300
+          && request.resource.data.headerImage is string && request.resource.data.headerImage.size() < 1000
+          && request.resource.data.savedAt is number
+          && request.resource.data.folders is list && request.resource.data.folders.size() <= 50
+          && request.resource.data.updatedAt is number
+          && request.resource.data.deleted is bool;
+        allow delete: if isOwner(uid);
+      }
+
+      match /folders/{folderId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['id', 'name', 'system', 'createdAt', 'updatedAt', 'deleted'])
+          && request.resource.data.id == folderId
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.system is bool
+          && request.resource.data.createdAt is number
+          && request.resource.data.updatedAt is number
+          && request.resource.data.deleted is bool;
+        allow delete: if isOwner(uid);
+      }
     }
   }
 }
