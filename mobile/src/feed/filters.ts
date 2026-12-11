@@ -29,6 +29,18 @@ export function filterKey(f: FeedFilter): string {
   return f.kind === 'genre' ? `genre:${f.genre}` : f.kind;
 }
 
+/** Inverse of filterKey for the filters a category screen can show; 'all' and unknown keys give null. */
+export function parseFilterKey(key: string): FeedFilter | null {
+  if (key === 'sale' || key === 'new' || key === 'upcoming') return { kind: key };
+  if (key.startsWith('genre:') && key.length > 'genre:'.length) return { kind: 'genre', genre: key.slice('genre:'.length) };
+  return null;
+}
+
+/** Search/category menu entries: the same list the chips used, without 'all'. */
+export function buildCategories(games: CatalogGame[], maxGenres = 8): FeedFilter[] {
+  return buildChips(games, maxGenres).filter((f) => f.kind !== 'all');
+}
+
 export function buildChips(games: CatalogGame[], maxGenres = 8): FeedFilter[] {
   const counts = new Map<string, number>();
   for (const g of games) {

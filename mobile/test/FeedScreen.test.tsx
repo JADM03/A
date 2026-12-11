@@ -40,21 +40,6 @@ let random: jest.SpyInstance;
 beforeEach(() => { resetPlayers(); mockPush.mockClear(); random = jest.spyOn(Math, 'random').mockImplementation(seeded(7)); });
 afterEach(() => random.mockRestore());
 
-test('filter with no matches shows the empty state and chips stay usable', async () => {
-  await renderFeedScreen({ catalog: catalogWithoutUpcoming });
-  await fireEvent.press(await screen.findByText('Coming soon'));
-  expect(screen.getByText('No games match this filter')).toBeTruthy();
-  await fireEvent.press(screen.getByText('For you'));
-  expect(screen.queryByText('No games match this filter')).toBeNull();
-});
-
-test('chips come from the catalog genres', async () => {
-  await renderFeedScreen({ catalog: catalogWithoutUpcoming });
-  expect(await screen.findByText('RPG')).toBeTruthy();
-  expect(screen.getByText('Action')).toBeTruthy();
-  expect(screen.getByText(copy.chips.sale)).toBeTruthy();
-});
-
 test('a load error shows the error state and retry loads the feed', async () => {
   let fail = true;
   const ok = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: catalogWithoutUpcoming }, '/prices/us.json': pricesUs });
@@ -63,18 +48,8 @@ test('a load error shows the error state and retry loads the feed', async () => 
   expect(await screen.findByText(copy.loadError)).toBeTruthy();
   fail = false;
   await fireEvent.press(screen.getByText(copy.retry));
-  expect(await screen.findByText(copy.chips.all)).toBeTruthy();
+  expect(await screen.findByTestId('feed-list')).toBeTruthy();
   expect(screen.queryByText(copy.loadError)).toBeNull();
-});
-
-test('picking a genre chip counts as interest in that genre', async () => {
-  const profileStore = memoryStore();
-  await renderFeedScreen({ catalog: catalogWithoutUpcoming, profileStore });
-  await fireEvent.press(await screen.findByText('RPG'));
-  expect(screen.getByRole('button', { name: 'RPG', selected: true })).toBeTruthy();
-  await screen.unmount(); // flushes the pending profile save
-  const saved = JSON.parse((await profileStore.getItem('profile:v1'))!);
-  expect(saved.weights.RPG).toBe(0.5);
 });
 
 test('"For you" with nothing to show does not talk about a filter', async () => {
@@ -87,20 +62,11 @@ describe('on web', () => {
   beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'web'); });
   afterEach(() => { jest.restoreAllMocks(); });
 
-  test('a catalog with no web-playable trailer explains that web playback is coming, on every chip', async () => {
+  test('a catalog with no web-playable trailer explains that web playback is coming', async () => {
     const hlsOnly = catalogWithoutUpcoming.map((g) => ({ ...g, trailer: { hls: g.trailer.hls, thumbnail: g.trailer.thumbnail } }));
     await renderFeedScreen({ catalog: hlsOnly });
     expect(await screen.findByText(copy.webPlaybackSoon)).toBeTruthy();
-    await fireEvent.press(screen.getByText('RPG'));
-    expect(screen.getByText(copy.webPlaybackSoon)).toBeTruthy();
-    expect(screen.queryByText(copy.noMatches)).toBeNull();
-  });
-
-  test('with web-playable trailers an empty filter still shows the filter message', async () => {
-    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
-    await fireEvent.press(await screen.findByText(copy.chips.upcoming));
-    expect(screen.getByText(copy.noMatches)).toBeTruthy();
-    expect(screen.queryByText(copy.webPlaybackSoon)).toBeNull();
+    expect(screen.queryByText(copy.noGames)).toBeNull();
   });
 });
 
@@ -109,7 +75,7 @@ describe('cart header', () => {
 
   test('shows the cart count after a double tap and navigates to cart and settings', async () => {
     await renderFeedScreen({ catalog: catalogWithoutUpcoming });
-    await screen.findByText(copy.chips.all);
+    await screen.findByTestId('feed-list');
     expect(screen.queryByText('1')).toBeNull();
     await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
     jest.useFakeTimers();
@@ -127,7 +93,7 @@ describe('cart header', () => {
 
   test('without items the cart has no badge', async () => {
     await renderFeedScreen({ catalog: catalogWithoutUpcoming });
-    await screen.findByText(copy.chips.all);
+    await screen.findByTestId('feed-list');
     expect(screen.getByRole('button', { name: copy.cart })).toBeTruthy();
     expect(screen.queryByText('0')).toBeNull();
   });
@@ -138,7 +104,7 @@ describe('tap to pause', () => {
 
   async function renderLaidOutFeed() {
     await renderFeedScreen({ catalog: catalogWithoutUpcoming });
-    await screen.findByText(copy.chips.all);
+    await screen.findByTestId('feed-list');
     await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
     jest.useFakeTimers();
   }

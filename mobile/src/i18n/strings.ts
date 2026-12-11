@@ -82,6 +82,9 @@ export const en = {
     unknown: 'Something went wrong. Try again.',
   },
   chips: { all: 'For you', sale: 'On sale', new: 'New', upcoming: 'Coming soon' },
+  searchPlaceholder: 'Search games…',
+  noResults: (q: string) => `No results for "${q}"`,
+  categoriesTitle: 'Categories',
 };
 
 export type Strings = typeof en;
@@ -168,6 +171,9 @@ export const es: Strings = {
     unknown: 'Algo ha salido mal. Inténtalo de nuevo.',
   },
   chips: { all: 'Para ti', sale: 'Ofertas', new: 'Nuevos', upcoming: 'Próximamente' },
+  searchPlaceholder: 'Buscar juegos…',
+  noResults: (q: string) => `No hay resultados para "${q}"`,
+  categoriesTitle: 'Categorías',
 };
 
 export function stringsFor(lang: Language): Strings {
