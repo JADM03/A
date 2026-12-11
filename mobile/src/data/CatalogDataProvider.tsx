@@ -14,13 +14,15 @@ export function CatalogDataProvider({ children, region, deps }: {
   deps?: { fetchFn?: typeof fetch; store?: KeyValueStore };
 }) {
   const state = useCatalogData(region, deps);
-  const { retry } = state;
+  const { retry, refresh, refreshFailed } = state;
   const data = state.status === 'ready' ? state.data : null;
   const error = state.status === 'error' ? state.error : null;
   // After a failed load, the network coming back retries without the user pressing anything.
   const { onReconnect } = useNetwork();
   const failed = error !== null;
   useEffect(() => (failed ? onReconnect(retry) : undefined), [failed, onReconnect, retry]);
+  // A cached catalog whose background refresh failed is refreshed in place when the network returns (no loading state).
+  useEffect(() => (refreshFailed ? onReconnect(refresh) : undefined), [refreshFailed, onReconnect, refresh]);
   const value = useMemo<CatalogContextValue>(
     () => (data ? { status: 'ready', data, retry } : error ? { status: 'error', error, retry } : { status: 'loading', retry }),
     [data, error, retry],
