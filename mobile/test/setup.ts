@@ -6,3 +6,6 @@ jest.mock('react-native-safe-area-context', () =>
 );
 // FlashList's own jest setup: gives the list a measured size so it renders its cells.
 require('@shopify/flash-list/jestSetup');
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);

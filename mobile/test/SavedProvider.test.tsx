@@ -106,6 +106,37 @@ describe('sync with the remote', () => {
     expect(remote.data['anon-1'].games['5']).toMatchObject({ appid: 5, deleted: false });
   });
 
+  const netSource = () => {
+    const { NetworkProvider } = require('../src/net/NetworkProvider') as typeof import('../src/net/NetworkProvider');
+    let cb: ((s: { isConnected: boolean | null; isInternetReachable: boolean | null }) => void) | null = null;
+    return {
+      NetworkProvider,
+      source: { subscribe: (fn: NonNullable<typeof cb>) => { cb = fn; return () => { cb = null; }; }, refresh: async () => {} },
+      emit: (isConnected: boolean) => cb?.({ isConnected, isInternetReachable: isConnected }),
+    };
+  };
+
+  test('the network coming back runs the sync, once', async () => {
+    const remote = fakeSavedRemote({}, { fail: true });
+    const net = netSource();
+    const inner = syncWrapper(fakeAuthService(), remote);
+    const wrapper = ({ children }: { children: ReactNode }) => <net.NetworkProvider source={net.source}>{inner({ children })}</net.NetworkProvider>;
+    const { result } = await renderHook(all, { wrapper });
+    await settle();
+    await act(async () => { result.current.saved.save(game({ appid: 5 })); });
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+    remote.fail = false;
+    await act(async () => net.emit(false));
+    await settle();
+    expect(remote.pulls).toHaveLength(2);
+    await act(async () => net.emit(true));
+    await settle();
+    expect(remote.pulls).toHaveLength(3);
+    expect(remote.data['anon-1'].games['5']).toMatchObject({ appid: 5, deleted: false });
+  });
+
   test('signing out of a registered account empties saved games on this device', async () => {
     const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1', 'c@d.co': 'secret2' } });
     const remote = fakeSavedRemote({ 'user-2': { games: { 9: savedGame(9, { updatedAt: 3 }) }, folders: {} } });

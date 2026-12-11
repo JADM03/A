@@ -150,6 +150,37 @@ describe('sync with the remote cart', () => {
     expect(remote.data['anon-1']['5']).toMatchObject({ appid: 5, deleted: false });
   });
 
+  const netSource = () => {
+    const { NetworkProvider } = require('../src/net/NetworkProvider') as typeof import('../src/net/NetworkProvider');
+    let cb: ((s: { isConnected: boolean | null; isInternetReachable: boolean | null }) => void) | null = null;
+    return {
+      NetworkProvider,
+      source: { subscribe: (fn: NonNullable<typeof cb>) => { cb = fn; return () => { cb = null; }; }, refresh: async () => {} },
+      emit: (isConnected: boolean) => cb?.({ isConnected, isInternetReachable: isConnected }),
+    };
+  };
+
+  test('the network coming back runs the sync, once', async () => {
+    const remote = fakeCartRemote({}, { fail: true });
+    const net = netSource();
+    const inner = syncWrapper(fakeAuthService(), remote);
+    const wrapper = ({ children }: { children: ReactNode }) => <net.NetworkProvider source={net.source}>{inner({ children })}</net.NetworkProvider>;
+    const { result } = await renderHook(all, { wrapper });
+    await settle();
+    await act(async () => { result.current.cart.add(game({ appid: 5 }), undefined, 'EUR'); });
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    await settle();
+    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+    remote.fail = false;
+    await act(async () => net.emit(false));
+    await settle();
+    expect(remote.pulls).toHaveLength(2);
+    await act(async () => net.emit(true));
+    await settle();
+    expect(remote.pulls).toHaveLength(3);
+    expect(remote.pushed).toEqual([[5]]);
+  });
+
   test('changes are debounced: several quick changes make one sync', async () => {
     const remote = fakeCartRemote();
     const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote) });

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogGame } from '@shared/catalog';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { useNetwork } from '../net/NetworkProvider';
 import type { KeyValueStore } from '../data/catalogClient';
 import { useReadySession } from '../auth/AuthProvider';
 import { useProfile } from '../feed/ProfileProvider';
@@ -214,6 +215,9 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_DEBOUNCE_MS);
   }, [state, flush]);
+  // The same sync path as the foreground trigger: never two at once, stale results discarded.
+  const { onReconnect } = useNetwork();
+  useEffect(() => onReconnect(syncNow), [onReconnect, syncNow]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') syncNow(); else flush(); });
     return () => { sub.remove(); flush(); };

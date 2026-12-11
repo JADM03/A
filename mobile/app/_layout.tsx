@@ -1,19 +1,37 @@
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef } from 'react';
+import { View } from 'react-native';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
-import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
+import { CatalogDataProvider, useCatalog } from '../src/data/CatalogDataProvider';
+import { OfflineOverlay } from '../src/components/OfflineOverlay';
 import { SaveActionProvider } from '../src/components/FolderSheet';
 import { ToastProvider } from '../src/components/Toast';
 import { MuteProvider } from '../src/feed/MuteProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';
+import { NetworkProvider } from '../src/net/NetworkProvider';
 import { SavedProvider } from '../src/saved/SavedProvider';
 import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider';
 
-function RegionalApp() {
+// The splash screen stays up until settings are loaded and the catalog has answered (or SPLASH_CAP_MS).
+SplashScreen.preventAutoHideAsync().catch(() => {});
+const SPLASH_CAP_MS = 5000;
+
+/** Reports once the catalog has answered, with data or with an error. */
+function CatalogAnswered({ onAnswered }: { onAnswered(): void }) {
+  const { status } = useCatalog();
+  useEffect(() => { if (status !== 'loading') onAnswered(); }, [status, onAnswered]);
+  return null;
+}
+
+function RegionalApp({ onAnswered }: { onAnswered(): void }) {
+  // Settings are loaded here: SettingsProvider renders nothing before that.
   const { settings } = useSettings();
   return (
     <CatalogDataProvider region={settings.region}>
+      <CatalogAnswered onAnswered={onAnswered} />
       <ProfileProvider>
         <CartProvider>
           <SavedProvider>
@@ -21,7 +39,10 @@ function RegionalApp() {
               <ToastProvider>
                 <SaveActionProvider>
                   <StatusBar style="light" />
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }} />
+                  <View style={{ flex: 1 }}>
+                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }} />
+                    <OfflineOverlay />
+                  </View>
                 </SaveActionProvider>
               </ToastProvider>
             </MuteProvider>
@@ -33,11 +54,23 @@ function RegionalApp() {
 }
 
 export default function RootLayout() {
+  const hidden = useRef(false);
+  const hideSplash = useRef(() => {
+    if (hidden.current) return;
+    hidden.current = true;
+    SplashScreen.hideAsync().catch(() => {});
+  }).current;
+  useEffect(() => {
+    const timer = setTimeout(hideSplash, SPLASH_CAP_MS);
+    return () => clearTimeout(timer);
+  }, [hideSplash]);
   return (
-    <AuthProvider>
-      <SettingsProvider>
-        <RegionalApp />
-      </SettingsProvider>
-    </AuthProvider>
+    <NetworkProvider>
+      <AuthProvider>
+        <SettingsProvider>
+          <RegionalApp onAnswered={hideSplash} />
+        </SettingsProvider>
+      </AuthProvider>
+    </NetworkProvider>
   );
 }

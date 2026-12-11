@@ -96,6 +96,8 @@ export const en = {
   queueSummary: (n: number) => (n === 1 ? 'You liked 1 game' : `You liked ${n} games`),
   anotherQueue: 'Another queue',
   nothingToDiscover: 'No games left to discover right now',
+  offlineTitle: 'No connection',
+  offlineHint: 'Check your connection. We will retry as soon as it is back.',
 };
 
 export type Strings = typeof en;
@@ -196,6 +198,8 @@ export const es: Strings = {
   queueSummary: (n: number) => (n === 1 ? 'Te interesa 1 juego' : `Te interesan ${n}`),
   anotherQueue: 'Otra cola',
   nothingToDiscover: 'No quedan juegos por descubrir ahora mismo',
+  offlineTitle: 'Sin conexión',
+  offlineHint: 'Revisa tu conexión. Lo reintentamos en cuanto vuelva.',
 };
 
 export function stringsFor(lang: Language): Strings {
