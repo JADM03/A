@@ -36,7 +36,7 @@ test('categories come first; games starting with the query come before the rest,
   expect(run('rpg').categories.map(filterKey)).toEqual(['genre:RPG']);
 });
 
-test('only games eligible for the region and platform are returned; hidden games are included', () => {
+test('only games eligible for the region and platform are returned; it searches every eligible game, whatever a profile hides', () => {
   const games = [
     game({ appid: 1, name: 'Paid listed' }),
     game({ appid: 2, name: 'Paid unlisted' }),

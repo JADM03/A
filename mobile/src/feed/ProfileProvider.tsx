@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { KeyValueStore } from '../data/catalogClient';
-import { applySignal, emptyProfile, markSeen as markSeenIn, type Profile, type SignalKind } from './profile';
+import { applySignal, emptyProfile, hide as hideIn, markSeen as markSeenIn, revertSignal, unhide as unhideIn, type Profile, type SignalKind } from './profile';
 import { loadProfile, saveProfile } from './profileStore';
 
 const SAVE_DEBOUNCE_MS = 1000;
@@ -11,6 +11,9 @@ interface ProfileContextValue {
   profile: Profile;
   record(kind: SignalKind, genres: string[]): void;
   markSeen(appid: number): void;
+  hide(appid: number): void;
+  unhide(appid: number): void;
+  revert(kind: SignalKind, genres: string[]): void;
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -65,7 +68,13 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
 
   const record = useCallback((kind: SignalKind, genres: string[]) => update((p) => applySignal(p, kind, genres)), [update]);
   const markSeen = useCallback((appid: number) => update((p) => markSeenIn(p, appid)), [update]);
-  const value = useMemo(() => ({ profile, record, markSeen }), [profile, record, markSeen]);
+  const hide = useCallback((appid: number) => update((p) => hideIn(p, appid)), [update]);
+  const unhide = useCallback((appid: number) => update((p) => unhideIn(p, appid)), [update]);
+  const revert = useCallback((kind: SignalKind, genres: string[]) => update((p) => revertSignal(p, kind, genres)), [update]);
+  const value = useMemo(
+    () => ({ profile, record, markSeen, hide, unhide, revert }),
+    [profile, record, markSeen, hide, unhide, revert],
+  );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

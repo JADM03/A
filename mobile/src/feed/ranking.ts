@@ -72,7 +72,8 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
   const cfg = input.cfg ?? FEED_CONFIG;
   const n = cfg.batchSize;
 
-  const candidates = games.filter((g) => isEligible(g, prices, platform) && matchesFilter(g, filter, prices));
+  const hidden = new Set(profile.hidden);
+  const candidates = games.filter((g) => !hidden.has(g.appid) && isEligible(g, prices, platform) && matchesFilter(g, filter, prices));
   if (candidates.length === 0) return [];
   const target = Math.min(n, candidates.length);
 

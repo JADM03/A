@@ -14,6 +14,7 @@ export const FEED_CONFIG = {
   weightMin: -5,
   weightMax: 10,
   seenLimit: 300,
+  hiddenLimit: 2000,
   loadMoreThreshold: 5,
 } as const;
 

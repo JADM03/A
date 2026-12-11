@@ -3,14 +3,17 @@ import { emptyProfile, type Profile } from './profile';
 
 const PROFILE_KEY = 'profile:v1';
 
-function isProfile(x: unknown): x is Profile {
+const isNumberArray = (x: unknown): x is number[] => Array.isArray(x) && x.every((n) => typeof n === 'number');
+
+function isProfile(x: unknown): x is Omit<Profile, 'hidden'> & { hidden?: number[] } {
   if (typeof x !== 'object' || x === null) return false;
   const o = x as Record<string, unknown>;
   return (
     o.version === 1 &&
     typeof o.weights === 'object' && o.weights !== null && !Array.isArray(o.weights) &&
     typeof o.signalCount === 'number' &&
-    Array.isArray(o.seen) && o.seen.every((n) => typeof n === 'number')
+    isNumberArray(o.seen) &&
+    (o.hidden === undefined || isNumberArray(o.hidden))
   );
 }
 
@@ -19,7 +22,7 @@ export async function loadProfile(store: KeyValueStore): Promise<Profile> {
   if (raw === null) return emptyProfile();
   try {
     const parsed: unknown = JSON.parse(raw);
-    return isProfile(parsed) ? parsed : emptyProfile();
+    return isProfile(parsed) ? { ...parsed, hidden: parsed.hidden ?? [] } : emptyProfile();
   } catch {
     return emptyProfile();
   }

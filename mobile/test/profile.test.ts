@@ -1,4 +1,4 @@
-import { applySignal, emptyProfile, markSeen, scoreGame } from '../src/feed/profile';
+import { applySignal, emptyProfile, hide, markSeen, revertSignal, scoreGame, unhide } from '../src/feed/profile';
 import { loadProfile, saveProfile } from '../src/feed/profileStore';
 import { game, memoryStore } from './helpers';
 
@@ -53,4 +53,38 @@ test('saveProfile round-trips through loadProfile', async () => {
   const p = markSeen(applySignal(emptyProfile(), 'complete', ['RPG']), 42);
   await saveProfile(store, p);
   expect(await loadProfile(store)).toEqual(p);
+});
+
+test('a stored profile without hidden loads with hidden []', async () => {
+  const stored = { version: 1, weights: { RPG: 2 }, signalCount: 1, seen: [5] };
+  const p = await loadProfile(memoryStore({ 'profile:v1': JSON.stringify(stored) }));
+  expect(p).toEqual({ ...stored, hidden: [] });
+  const bad = { ...stored, hidden: ['a'] };
+  expect(await loadProfile(memoryStore({ 'profile:v1': JSON.stringify(bad) }))).toEqual(emptyProfile());
+});
+test('hide keeps the newest 2000, dedupes, and unhide removes', () => {
+  let p = emptyProfile();
+  for (let i = 0; i < 2005; i++) p = hide(p, i);
+  expect(p.hidden).toHaveLength(2000);
+  expect(p.hidden[0]).toBe(5);
+  p = hide(p, 10);
+  expect(p.hidden).toHaveLength(2000);
+  expect(p.hidden[1999]).toBe(10);
+  expect(p.hidden.filter((x) => x === 10)).toHaveLength(1);
+  p = unhide(p, 10);
+  expect(p.hidden).not.toContain(10);
+  expect(p.hidden).toHaveLength(1999);
+});
+test('revertSignal undoes applySignal within the weight limits', () => {
+  const start = { ...emptyProfile(), weights: { RPG: 1, Indie: -1 }, signalCount: 4 };
+  const applied = applySignal(start, 'interested', ['RPG', 'Indie']);
+  expect(revertSignal(applied, 'interested', ['RPG', 'Indie'])).toEqual(start);
+  const notInt = applySignal(start, 'notInterested', ['RPG']);
+  expect(revertSignal(notInt, 'notInterested', ['RPG'])).toEqual(start);
+  // At a limit the revert may be inexact but stays within the limits.
+  const top = { ...emptyProfile(), weights: { RPG: 10 }, signalCount: 1 };
+  const r = revertSignal(applySignal(top, 'interested', ['RPG']), 'interested', ['RPG']);
+  expect(r.weights.RPG).toBeGreaterThanOrEqual(-5);
+  expect(r.weights.RPG).toBeLessThanOrEqual(10);
+  expect(revertSignal(emptyProfile(), 'skip', ['RPG']).signalCount).toBe(0);
 });

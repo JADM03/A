@@ -6,12 +6,13 @@ export interface Profile {
   weights: Record<string, number>;
   signalCount: number;
   seen: number[];
+  hidden: number[];
 }
 
 export type SignalKind = 'complete' | 'replay' | 'interest' | 'cart' | 'filter' | 'skip' | 'save' | 'interested' | 'notInterested';
 
 export function emptyProfile(): Profile {
-  return { version: 1, weights: {}, signalCount: 0, seen: [] };
+  return { version: 1, weights: {}, signalCount: 0, seen: [], hidden: [] };
 }
 
 export function applySignal(
@@ -31,6 +32,30 @@ export function applySignal(
 export function markSeen(p: Profile, appid: number, cfg: FeedConfig = FEED_CONFIG): Profile {
   const seen = [...p.seen.filter((x) => x !== appid), appid];
   return { ...p, seen: seen.slice(-cfg.seenLimit) };
+}
+
+export function hide(p: Profile, appid: number, cfg: FeedConfig = FEED_CONFIG): Profile {
+  const hidden = [...p.hidden.filter((x) => x !== appid), appid];
+  return { ...p, hidden: hidden.slice(-cfg.hiddenLimit) };
+}
+
+export function unhide(p: Profile, appid: number): Profile {
+  return { ...p, hidden: p.hidden.filter((x) => x !== appid) };
+}
+
+/** Undoes one applySignal. Clamping makes it inexact at the weight limits; the result stays within them. */
+export function revertSignal(
+  p: Profile,
+  kind: SignalKind,
+  genres: string[],
+  cfg: FeedConfig = FEED_CONFIG,
+): Profile {
+  const weights = { ...p.weights };
+  for (const g of genres) {
+    const next = (weights[g] ?? 0) - cfg.deltas[kind];
+    weights[g] = Math.min(cfg.weightMax, Math.max(cfg.weightMin, next));
+  }
+  return { ...p, weights, signalCount: Math.max(0, p.signalCount - 1) };
 }
 
 export function scoreGame(p: Profile, game: CatalogGame): number {

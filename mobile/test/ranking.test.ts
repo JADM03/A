@@ -158,3 +158,17 @@ test('warm exploration picks released "new" games, ok first, then unreviewed', (
     expect(b.filter(g => g.quality === 'new-unreviewed')).toHaveLength(3);
   }
 });
+
+test('hidden games never appear in a batch, even when filtered', () => {
+  const hidden = catalog.filter((g) => g.genres.includes('RPG')).slice(0, 40).map((g) => g.appid);
+  const profile = { ...emptyProfile(), hidden };
+  for (const k of SEEDS) {
+    const all = buildBatch({ ...base, rng: seeded(k), profile });
+    expect(all.some((g) => hidden.includes(g.appid))).toBe(false);
+    const rpg = buildBatch({ ...base, rng: seeded(k), profile, filter: { kind: 'genre', genre: 'RPG' } });
+    expect(rpg.length).toBeGreaterThan(0);
+    expect(rpg.some((g) => hidden.includes(g.appid))).toBe(false);
+  }
+  const allRpg = catalog.filter((g) => g.genres.includes('RPG')).map((g) => g.appid);
+  expect(buildBatch({ ...base, profile: { ...emptyProfile(), hidden: allRpg }, filter: { kind: 'genre', genre: 'RPG' } })).toEqual([]);
+});
