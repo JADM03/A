@@ -283,7 +283,7 @@ test('Undo after the queue finished returns to that last game', async () => {
 });
 
 test('Undo after Another queue unhides and reverts the signal but leaves the new queue alone', async () => {
-  const store = stored(queue([1], 0, 0));
+  const store = stored(queue([1, 2], 1, 0));
   await show({ store });
   await fireEvent.press(screen.getByText(copy.notInterested));
   await fireEvent.press(screen.getByText(copy.anotherQueue));
@@ -292,7 +292,7 @@ test('Undo after Another queue unhides and reverts the signal but leaves the new
   await fireEvent.press(screen.getByText(copy.undo));
   await act(async () => {});
   expect(probe.profile.hidden).toEqual([]);
-  expect(probe.profile.weights.Action).toBe(0);
+  expect(probe.profile.weights.RPG).toBe(0);
   expect(await loadDiscover(store)).toEqual(fresh);
   expect(fresh.index).toBe(0);
   expect(screen.getByText(copy.queueProgress(1, 12))).toBeTruthy();
