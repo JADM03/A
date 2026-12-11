@@ -1,11 +1,11 @@
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import Index from '../app/index';
 import RootLayout from '../app/_layout';
-import { catalog, pricesUs } from './helpers';
+import { catalog, game, pricesUs } from './helpers';
 
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(async () => true),
@@ -42,23 +42,30 @@ beforeEach(async () => {
 afterEach(() => { jest.useRealTimers(); globalThis.fetch = realFetch; });
 
 test('starting offline with a cached catalog shows the overlay, not the feed', async () => {
-  await AsyncStorage.setItem('catalog:v1', JSON.stringify({ ...catalog, games: [] }));
+  await AsyncStorage.setItem('catalog:v1', JSON.stringify({ ...catalog, games: [game({ appid: 77, name: 'Cached Quest', isFree: true })] }));
   await AsyncStorage.setItem('prices:v1:us', JSON.stringify(pricesUs));
   network(OFF);
   serve(() => false);
   await mount();
-  await act(async () => { jest.advanceTimersByTime(1500); });
   expect(await screen.findByText('No connection')).toBeTruthy();
+  // The feed stays mounted underneath but is hidden from accessibility while the overlay is up.
+  const list = await screen.findByTestId('feed-list', { includeHiddenElements: true });
+  await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+  expect(screen.queryByTestId('feed-list')).toBeNull();
+  expect(screen.queryByText('Cached Quest')).toBeNull();
+  expect(screen.getAllByText('Cached Quest', { includeHiddenElements: true }).length).toBeGreaterThan(0);
   await act(async () => emit(ON));
   expect(screen.queryByText('No connection')).toBeNull();
+  expect(screen.getAllByText('Cached Quest').length).toBeGreaterThan(0);
 });
 
 test('the catalog retries by itself when the network returns after an error', async () => {
   let up = false;
-  network(OFF);
+  network(ON);
   serve(() => up);
   await mount();
   expect(await screen.findByText('Could not load games')).toBeTruthy();
+  await act(async () => emit(OFF));
   up = true;
   await act(async () => emit(ON));
   expect(await screen.findByText('No games available right now')).toBeTruthy();

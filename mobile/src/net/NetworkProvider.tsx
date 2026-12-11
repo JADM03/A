@@ -46,9 +46,14 @@ export function NetworkProvider({ children, source = netInfoSource, graceMs = GR
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let first = true;
     const unsubscribe = source.subscribe((s) => {
+      const isFirst = first;
+      first = false;
       if (isOffline(s)) {
         down.current = true;
+        // Opening the app without a network shows the overlay at once; the grace only covers a drop afterwards.
+        if (isFirst) { setOffline(true); return; }
         if (timer === null) timer = setTimeout(() => { timer = null; setOffline(true); }, graceMs);
         return;
       }

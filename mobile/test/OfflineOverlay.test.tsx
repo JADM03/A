@@ -47,6 +47,7 @@ test('the overlay covers any screen without unmounting it', async () => {
   await render(app(source));
   await act(async () => { fireEvent.press(await screen.findByText('count 0')); });
   expect(screen.queryByText('No connection')).toBeNull();
+  await act(async () => source.emit(ON));
   await act(async () => source.emit(OFF));
   await act(async () => { jest.advanceTimersByTime(1500); });
   expect(screen.getByText('No connection')).toBeTruthy();
@@ -72,6 +73,7 @@ test('playback is paused while the overlay is shown', async () => {
     wrapper: ({ children }) => <NetworkProvider source={source} graceMs={1500}>{children}</NetworkProvider>,
   });
   expect(result.current).toBe(true);
+  await act(async () => source.emit(ON));
   await act(async () => source.emit(OFF));
   expect(result.current).toBe(true);
   await act(async () => { jest.advanceTimersByTime(1500); });
