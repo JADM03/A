@@ -205,6 +205,19 @@ test('with no candidates left it shows the nothing-to-discover message', async (
   expect(await loadDiscover(store)).toBeNull();
 });
 
+test('the empty state offers "Another queue", which rebuilds the queue once there are candidates', async () => {
+  const store = memoryStore();
+  const ui = (data: CatalogData) => <MuteProvider><Spy /><DiscoverView data={data} focused store={store} rng={seeded(3)} /></MuteProvider>;
+  await render(ui(dataFor(games, games.map((g) => g.appid))));
+  await act(async () => {});
+  await fireEvent(screen.getByTestId('discover-view'), 'layout', layout);
+  expect(screen.getByText(copy.nothingToDiscover)).toBeTruthy();
+  await screen.rerender(ui(dataFor()));
+  await fireEvent.press(screen.getByText(copy.anotherQueue));
+  expect(screen.getByText(copy.queueProgress(1, 12))).toBeTruthy();
+  expect(screen.queryByText(copy.nothingToDiscover)).toBeNull();
+});
+
 test('no automatic view signals are recorded in Discover', async () => {
   await show({ store: stored(queue([1, 2, 3])) });
   await act(async () => { jest.advanceTimersByTime(60_000); });

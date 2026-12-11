@@ -139,7 +139,12 @@ export function DiscoverView({ data, focused, store, rng = Math.random }: Props)
   if (current !== null && queue !== null) {
     if (current.game === null) {
       body = queue.appids.length === 0 ? (
-        <View style={[styles.center, { paddingTop: top }]}><Text style={styles.message}>{copy.nothingToDiscover}</Text></View>
+        <View style={[styles.center, { paddingTop: top }]}>
+          <Text style={styles.message}>{copy.nothingToDiscover}</Text>
+          <Pressable style={[styles.big, styles.yes, styles.another]} onPress={anotherQueue} accessibilityRole="button">
+            <Text style={styles.yesText}>{copy.anotherQueue}</Text>
+          </Pressable>
+        </View>
       ) : (
         <View style={[styles.center, { paddingTop: top }]}>
           <Text style={styles.title}>{copy.queueDone}</Text>
