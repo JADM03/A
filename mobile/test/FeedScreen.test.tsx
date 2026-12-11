@@ -147,3 +147,40 @@ describe('tap to pause', () => {
     resume.mockRestore();
   });
 });
+
+describe('tabs', () => {
+  test('only For you and Discover tabs are shown', async () => {
+    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
+    await screen.findByTestId('feed-list');
+    expect(screen.getByRole('button', { name: copy.tabs.forYou })).toBeTruthy();
+    expect(screen.getByRole('button', { name: copy.tabs.discover })).toBeTruthy();
+    expect(screen.queryByText(copy.chips.sale)).toBeNull();
+    expect(screen.queryByText(copy.chips.new)).toBeNull();
+    expect(screen.queryByText(copy.chips.upcoming)).toBeNull();
+  });
+
+  test('switching tabs pauses the other feed and keeps its position', async () => {
+    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
+    await screen.findByTestId('feed-list');
+    await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+    await fireEvent(screen.getByTestId('feed-pager'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 800 } } });
+    const feedPlayerCount = players.length;
+    expect(players[1].playing).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: copy.tabs.discover }));
+    expect(players.slice(0, feedPlayerCount).every((p) => !p.playing)).toBe(true);
+    await act(async () => {});
+    await fireEvent(screen.getByTestId('discover-view'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+    expect(screen.getByText(copy.queueProgress(1, 12))).toBeTruthy();
+    expect(players.slice(feedPlayerCount).some((p) => p.playing)).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: copy.tabs.forYou }));
+    expect(players[1].playing).toBe(true);
+    expect(players.slice(feedPlayerCount).every((p) => !p.playing)).toBe(true);
+  });
+
+  test('the search bar opens /search', async () => {
+    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
+    await screen.findByTestId('feed-list');
+    await fireEvent.press(screen.getByRole('button', { name: copy.searchPlaceholder }));
+    expect(mockPush).toHaveBeenCalledWith('/search');
+  });
+});

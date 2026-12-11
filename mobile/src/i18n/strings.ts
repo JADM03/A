@@ -85,6 +85,17 @@ export const en = {
   searchPlaceholder: 'Search games…',
   noResults: (q: string) => `No results for "${q}"`,
   categoriesTitle: 'Categories',
+  tabs: { forYou: 'For you', discover: 'Discover' },
+  interested: 'Interested',
+  notInterested: 'Not interested',
+  skip: 'Skip',
+  hiddenToast: 'Hidden',
+  savedToInterested: 'Saved to Interested',
+  queueProgress: (i: number, n: number) => `${i} / ${n}`,
+  queueDone: 'Queue finished',
+  queueSummary: (n: number) => (n === 1 ? 'You liked 1 game' : `You liked ${n} games`),
+  anotherQueue: 'Another queue',
+  nothingToDiscover: 'No games left to discover right now',
 };
 
 export type Strings = typeof en;
@@ -174,6 +185,17 @@ export const es: Strings = {
   searchPlaceholder: 'Buscar juegos…',
   noResults: (q: string) => `No hay resultados para "${q}"`,
   categoriesTitle: 'Categorías',
+  tabs: { forYou: 'Para ti', discover: 'Descubrir' },
+  interested: 'Me interesa',
+  notInterested: 'No me interesa',
+  skip: 'Saltar',
+  hiddenToast: 'Oculto',
+  savedToInterested: 'Guardado en Me interesa',
+  queueProgress: (i: number, n: number) => `${i} / ${n}`,
+  queueDone: 'Cola terminada',
+  queueSummary: (n: number) => (n === 1 ? 'Te interesa 1 juego' : `Te interesan ${n}`),
+  anotherQueue: 'Otra cola',
+  nothingToDiscover: 'No quedan juegos por descubrir ahora mismo',
 };
 
 export function stringsFor(lang: Language): Strings {

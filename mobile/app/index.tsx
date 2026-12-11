@@ -1,10 +1,10 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Platform as RNPlatform, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCart } from '../src/cart/CartProvider';
+import { DiscoverView } from '../src/components/DiscoverView';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedView } from '../src/components/FeedView';
-import { HeaderActions } from '../src/components/HeaderActions';
+import { TopBar, type Tab } from '../src/components/TopBar';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import type { Platform } from '../src/feed/eligibility';
@@ -21,21 +21,24 @@ export default function Index() {
   return <Home data={catalog.data} />;
 }
 
+const filter: FeedFilter = { kind: 'all' };
+
 function Home({ data }: { data: CatalogData }) {
   const copy = useCopy();
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { count } = useCart();
-  const focused = useIsFocused();
-  const filter: FeedFilter = { kind: 'all' };
+  const screenFocused = useIsFocused();
+  const [tab, setTab] = useState<Tab>('forYou');
 
+  // Both feeds stay mounted so each keeps its position; the hidden one is paused and does not take touches.
   return (
     <View style={styles.container}>
-      <FeedView data={data} filter={filter} focused={focused} emptyMessage={emptyMessage(copy, data, filter, platform)} />
-      <View style={[styles.header, { top: insets.top }]}>
-        <HeaderActions count={count} onSaved={() => router.push('/saved')} onCart={() => router.push('/cart')} onSettings={() => router.push('/settings')} />
+      <View style={[StyleSheet.absoluteFill, tab !== 'forYou' && styles.hidden]} pointerEvents={tab === 'forYou' ? 'auto' : 'none'}>
+        <FeedView data={data} filter={filter} focused={screenFocused && tab === 'forYou'} emptyMessage={emptyMessage(copy, data, filter, platform)} />
       </View>
+      <View style={[StyleSheet.absoluteFill, tab !== 'discover' && styles.hidden]} pointerEvents={tab === 'discover' ? 'auto' : 'none'}>
+        <DiscoverView data={data} focused={screenFocused && tab === 'discover'} />
+      </View>
+      <TopBar tab={tab} onTab={setTab} />
     </View>
   );
 }
@@ -43,5 +46,5 @@ function Home({ data }: { data: CatalogData }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
-  header: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+  hidden: { opacity: 0 },
 });
