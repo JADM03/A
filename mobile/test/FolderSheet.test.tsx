@@ -60,3 +60,26 @@ test('Done on a game that is not saved saves it in the selection', async () => {
   const zelda = Object.values(api.state.folders).find((f) => f.name === 'Zelda')!;
   expect(api.state.games['4'].folders).toEqual([zelda.id]);
 });
+
+test('dismissing the sheet (backdrop or back) applies the ticked folders', async () => {
+  const { onClose } = await setup();
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Zelda' }));
+  await fireEvent.press(screen.getByLabelText(copy.close));
+  const zelda = Object.values(api.state.folders).find((f) => f.name === 'Zelda')!;
+  expect(api.state.games['3'].folders).toEqual(['interested', zelda.id]);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('dismissing without ticking anything does not save an unsaved game', async () => {
+  const onClose = jest.fn();
+  await render(<><Probe /><FolderSheet game={game({ appid: 9 })} onClose={onClose} /></>);
+  await fireEvent.press(screen.getByLabelText(copy.close));
+  expect(api.state.games['9']).toBeUndefined();
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('the folder name input is limited to 40 characters', async () => {
+  await setup();
+  await fireEvent.press(screen.getByText(`+ ${copy.newFolder}`));
+  expect(screen.getByPlaceholderText(copy.folderName).props.maxLength).toBe(40);
+});

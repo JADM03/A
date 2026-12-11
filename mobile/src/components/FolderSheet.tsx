@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSaved } from '../saved/SavedProvider';
-import { INTERESTED, liveFolders } from '../saved/saved';
+import { INTERESTED, liveFolders, MAX_FOLDER_NAME } from '../saved/saved';
 import { useCopy } from '../settings/SettingsProvider';
 import { useToast } from './Toast';
 
@@ -46,15 +46,18 @@ export function FolderSheet({ game, onClose }: Props) {
       setCreating(false);
     }
   };
-  const done = () => {
+  // Every way of closing the sheet applies the choice; dismissing without ticking anything never saves the game.
+  const apply = (dismiss: boolean) => {
     if (saved.isSaved(game.appid)) saved.setFolders(game.appid, selection);
-    else saved.save(game, selection);
+    else if (!dismiss || selection.length > 0) saved.save(game, selection);
     onClose();
   };
+  const done = () => apply(false);
+  const dismiss = () => apply(true);
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={copy.close} />
+    <Modal visible transparent animationType="slide" onRequestClose={dismiss}>
+      <Pressable style={styles.backdrop} onPress={dismiss} accessibilityLabel={copy.close} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
         <Text style={styles.title} numberOfLines={1}>{game.name}</Text>
         <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
@@ -83,7 +86,7 @@ export function FolderSheet({ game, onClose }: Props) {
               onSubmitEditing={submitNew}
               placeholder={copy.folderName}
               placeholderTextColor="rgba(255,255,255,0.5)"
-              maxLength={80}
+              maxLength={MAX_FOLDER_NAME}
               autoFocus
               returnKeyType="done"
             />
