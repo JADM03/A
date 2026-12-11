@@ -1,6 +1,5 @@
 import type { RegionPrices } from '@shared/catalog';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Alert, Platform } from 'react-native';
 import SavedFolder from '../app/saved/[folder]';
 import SavedIndex from '../app/saved/index';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
@@ -49,13 +48,10 @@ async function setup(Screen: () => React.JSX.Element, folder?: string) {
   return { zelda };
 }
 
-const realOS = Platform.OS;
-afterEach(() => { Platform.OS = realOS; });
-beforeEach(() => { mockPush.mockClear(); mockBack.mockClear(); jest.restoreAllMocks(); });
+beforeEach(() => { mockPush.mockClear(); mockBack.mockClear(); });
 
-function alertButtons(spy: jest.SpyInstance) {
-  return spy.mock.calls[spy.mock.calls.length - 1][2] as { text: string; onPress?: () => void; style?: string }[];
-}
+const press = (label: string) => fireEvent.press(screen.getByText(label));
+const shown = (label: string) => screen.queryByText(label) !== null;
 
 test('lists All saved first, then Interested, then user folders by creation, with counts', async () => {
   await setup(SavedIndex);
@@ -87,11 +83,10 @@ test('a folder shows only its games with current prices; a game no longer in the
 
 test('long press in a folder offers "Remove from this folder" and keeps the game in All', async () => {
   await setup(SavedFolder, 'zelda');
-  const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent(await screen.findByText('Alpha'), 'longPress');
-  const buttons = alertButtons(spy);
-  expect(buttons.map((b) => b.text)).toEqual([copy.removeFromFolder, copy.folders, copy.cancel]);
-  await act(async () => { buttons[0].onPress!(); });
+  expect([copy.removeFromFolder, copy.folders, copy.cancel].every(shown)).toBe(true);
+  expect(shown(copy.removeFromSaved)).toBe(false);
+  await press(copy.removeFromFolder);
   expect(api.state.games['10'].folders).toEqual(['interested']);
   expect(api.isSaved(10)).toBe(true);
   expect(screen.queryByText('Alpha')).toBeNull();
@@ -99,26 +94,25 @@ test('long press in a folder offers "Remove from this folder" and keeps the game
 
 test('in All, long press offers "Remove from saved"; a game missing from the catalog has no Folders option', async () => {
   await setup(SavedFolder, 'all');
-  const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent(await screen.findByText('Gone'), 'longPress');
-  expect(alertButtons(spy).map((b) => b.text)).toEqual([copy.removeFromSaved, copy.cancel]);
-  await act(async () => { alertButtons(spy)[0].onPress!(); });
+  expect(shown(copy.removeFromSaved)).toBe(true);
+  expect(shown(copy.folders)).toBe(false);
+  await press(copy.removeFromSaved);
   expect(api.isSaved(99)).toBe(false);
   expect(screen.queryByText('Gone')).toBeNull();
   expect(screen.queryByLabelText(copy.folderMenu)).toBeNull();
 });
 
-test('Interested offers Empty but not Rename or Delete; All has no folder menu', async () => {
+test('Interested offers Empty but not Rename or Delete', async () => {
   await setup(SavedFolder, 'interested');
-  const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent.press(await screen.findByLabelText(copy.folderMenu));
-  expect(alertButtons(spy).map((b) => b.text)).toEqual([copy.emptyFolder, copy.cancel]);
-  await act(async () => { alertButtons(spy)[0].onPress!(); });
+  expect(shown(copy.emptyFolder)).toBe(true);
+  expect(shown(copy.rename) || shown(copy.deleteFolder)).toBe(false);
+  await press(copy.emptyFolder);
   // Asks to confirm first.
-  expect(spy).toHaveBeenCalledTimes(2);
-  expect(spy.mock.calls[1][0]).toBe(copy.confirmEmptyFolder);
+  expect(shown(copy.confirmEmptyFolder)).toBe(true);
   expect(api.state.games['10'].folders).toContain('interested');
-  await act(async () => { alertButtons(spy).find((b) => b.style === 'destructive')!.onPress!(); });
+  await press(copy.emptyFolder);
   expect(api.state.games['10'].folders).not.toContain('interested');
   expect(screen.getByText(copy.folderEmpty)).toBeTruthy();
 });
@@ -132,40 +126,32 @@ test('All has no folder menu and shows the hint when nothing is saved', async ()
 
 test('deleting a folder asks for confirmation and keeps its games in All', async () => {
   const { zelda } = await setup(SavedFolder, 'zelda');
-  const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent.press(await screen.findByLabelText(copy.folderMenu));
-  expect(alertButtons(spy).map((b) => b.text)).toEqual([copy.rename, copy.deleteFolder, copy.cancel]);
-  await act(async () => { alertButtons(spy)[1].onPress!(); });
-  expect(spy.mock.calls[1][0]).toBe(copy.confirmDeleteFolder);
+  expect([copy.rename, copy.deleteFolder].every(shown)).toBe(true);
+  await press(copy.deleteFolder);
+  expect(shown(copy.confirmDeleteFolder)).toBe(true);
   expect(api.state.folders[zelda].deleted).toBe(false);
-  await act(async () => { alertButtons(spy).find((b) => b.style === 'destructive')!.onPress!(); });
+  await press(copy.deleteFolder);
   expect(api.state.folders[zelda].deleted).toBe(true);
   expect(api.isSaved(10)).toBe(true);
   expect(mockBack).toHaveBeenCalled();
 });
 
-test('renaming a folder uses the text prompt where Alert.prompt does not exist', async () => {
-  Platform.OS = 'android';
+test('cancel closes the menu without changes', async () => {
   const { zelda } = await setup(SavedFolder, 'zelda');
-  const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent.press(await screen.findByLabelText(copy.folderMenu));
-  await act(async () => { alertButtons(spy)[0].onPress!(); });
+  await press(copy.cancel);
+  expect(shown(copy.deleteFolder)).toBe(false);
+  expect(api.state.folders[zelda].deleted).toBe(false);
+});
+
+test('renaming a folder uses the text prompt', async () => {
+  const { zelda } = await setup(SavedFolder, 'zelda');
+  await fireEvent.press(await screen.findByLabelText(copy.folderMenu));
+  await press(copy.rename);
   const input = screen.getByPlaceholderText(copy.folderName);
   expect(input.props.value).toBe('Zelda');
   await fireEvent.changeText(input, 'Link');
   await fireEvent.press(screen.getByText(copy.done));
-  expect(api.state.folders[zelda].name).toBe('Link');
-});
-
-test('renaming on iOS uses Alert.prompt', async () => {
-  Platform.OS = 'ios';
-  const { zelda } = await setup(SavedFolder, 'zelda');
-  const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const prompt = jest.spyOn(Alert, 'prompt').mockImplementation(() => {});
-  await fireEvent.press(await screen.findByLabelText(copy.folderMenu));
-  await act(async () => { alertButtons(spy)[0].onPress!(); });
-  expect(prompt.mock.calls[0][0]).toBe(copy.rename);
-  const onText = prompt.mock.calls[0][2] as (t: string) => void;
-  await act(async () => { onText('Link'); });
   expect(api.state.folders[zelda].name).toBe('Link');
 });

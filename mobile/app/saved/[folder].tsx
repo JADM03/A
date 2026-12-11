@@ -3,8 +3,9 @@ import type { CatalogGame } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActionMenu, type MenuSpec } from '../../src/components/ActionMenu';
 import { PriceLine } from '../../src/components/GameOverlay';
 import { TextPrompt } from '../../src/components/TextPrompt';
 import { useFolderSheet } from '../../src/components/FolderSheet';
@@ -22,6 +23,7 @@ export default function SavedFolder() {
   const catalog = useCatalog();
   const openSheet = useFolderSheet();
   const [renaming, setRenaming] = useState(false);
+  const [menu, setMenu] = useState<MenuSpec | null>(null);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const data = catalog.status === 'ready' ? catalog.data : null;
@@ -32,49 +34,39 @@ export default function SavedFolder() {
   const items = gamesIn(saved.state, folder);
 
   const confirm = (message: string, label: string, action: () => void) =>
-    Alert.alert(message, undefined, [
-      { text: copy.cancel, style: 'cancel' },
-      { text: label, style: 'destructive', onPress: action },
-    ]);
-
-  const rename = () => {
-    if (Platform.OS === 'ios') {
-      Alert.prompt(copy.rename, undefined, (text) => { saved.renameFolder(folder, text); }, 'plain-text', title);
-    } else {
-      setRenaming(true);
-    }
-  };
+    setMenu({ title, message, actions: [{ label, destructive: true, onPress: action }] });
 
   const openFolderMenu = () => {
     if (system) {
-      Alert.alert(title, undefined, [
-        { text: copy.emptyFolder, onPress: () => confirm(copy.confirmEmptyFolder, copy.emptyFolder, () => saved.emptyFolder(folder)) },
-        { text: copy.cancel, style: 'cancel' },
-      ]);
+      setMenu({ title, actions: [{ label: copy.emptyFolder, onPress: () => confirm(copy.confirmEmptyFolder, copy.emptyFolder, () => saved.emptyFolder(folder)) }] });
     } else {
-      Alert.alert(title, undefined, [
-        { text: copy.rename, onPress: rename },
-        {
-          text: copy.deleteFolder,
-          style: 'destructive',
-          onPress: () => confirm(copy.confirmDeleteFolder, copy.deleteFolder, () => { saved.deleteFolder(folder); goBack(); }),
-        },
-        { text: copy.cancel, style: 'cancel' },
-      ]);
+      setMenu({
+        title,
+        actions: [
+          { label: copy.rename, onPress: () => setRenaming(true) },
+          {
+            label: copy.deleteFolder,
+            destructive: true,
+            onPress: () => confirm(copy.confirmDeleteFolder, copy.deleteFolder, () => { saved.deleteFolder(folder); goBack(); }),
+          },
+        ],
+      });
     }
   };
 
   const openGameMenu = (item: SavedGame) => {
     const game = gamesById.get(item.appid);
     const remove = folder === 'all'
-      ? { text: copy.removeFromSaved, onPress: () => saved.unsave(item.appid) }
-      : { text: copy.removeFromFolder, onPress: () => saved.setFolders(item.appid, item.folders.filter((id) => id !== folder)) };
-    Alert.alert(game?.name ?? item.name, undefined, [
-      remove,
-      // The folder sheet needs the full catalog entry, so games that left the catalog cannot be organized.
-      ...(game ? [{ text: copy.folders, onPress: () => openSheet(game) }] : []),
-      { text: copy.cancel, style: 'cancel' as const },
-    ]);
+      ? { label: copy.removeFromSaved, onPress: () => saved.unsave(item.appid) }
+      : { label: copy.removeFromFolder, onPress: () => saved.setFolders(item.appid, item.folders.filter((id) => id !== folder)) };
+    setMenu({
+      title: game?.name ?? item.name,
+      actions: [
+        remove,
+        // The folder sheet needs the full catalog entry, so games that left the catalog cannot be organized.
+        ...(game ? [{ label: copy.folders, onPress: () => openSheet(game) }] : []),
+      ],
+    });
   };
 
   return (
@@ -120,6 +112,7 @@ export default function SavedFolder() {
           }}
         />
       )}
+      <ActionMenu menu={menu} onClose={() => setMenu(null)} />
       <TextPrompt
         visible={renaming}
         title={copy.rename}
