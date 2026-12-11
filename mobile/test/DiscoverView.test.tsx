@@ -69,7 +69,7 @@ function touch(x: number, y: number, prevY: number, at: number, prevAt = at - 8,
 /** A drag from `from` to `to` (screen y) taking `ms`: touch down, a first small move that claims the gesture, then the rest. */
 async function swipe(from: number, to: number, ms = 100) {
   const h = screen.getByTestId('discover-swipe').props;
-  const step = to > from ? 2 : -2;
+  const step = to > from ? 12 : -12;
   await act(async () => {
     h.onStartShouldSetResponderCapture(touch(200, from, from, 100, 100));
     const first = touch(200, from + step, from, 108, 100);
@@ -160,6 +160,13 @@ describe('swiping', () => {
     expect(h.onStartShouldSetResponder(touch(200, 400, 400, 100))).toBe(false);
     expect(claims(touch(200, 400, 420, 200))).toBe(true);
     expect(claims(touch(260, 410, 400, 300, 292, 200))).toBe(false);
+  });
+
+  test('a tiny vertical wobble is not claimed, so a tap can still pause', async () => {
+    await show({ store: stored(queue([1, 2, 3])) });
+    const h = screen.getByTestId('discover-swipe').props;
+    const claims = (e: ReturnType<typeof touch>) => { h.onMoveShouldSetResponderCapture(e); return h.onMoveShouldSetResponder(e); };
+    expect(claims(touch(200, 391, 400, 100))).toBe(false);
   });
 });
 

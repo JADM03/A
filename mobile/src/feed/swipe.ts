@@ -2,9 +2,11 @@
 export const SWIPE_DISTANCE = 60;
 export const SWIPE_VELOCITY = 0.5;
 
-/** Only mostly vertical moves are claimed, so taps and sideways drags still reach the trailer. */
+const MIN_MOVE = 10;
+
+/** Only mostly vertical moves of at least MIN_MOVE px are claimed, so taps and sideways drags still reach the trailer. */
 export function isVerticalMove(dx: number, dy: number): boolean {
-  return Math.abs(dy) > Math.abs(dx);
+  return Math.abs(dy) >= MIN_MOVE && Math.abs(dy) > Math.abs(dx);
 }
 
 export function isSwipeUp(dy: number, vy: number): boolean {
