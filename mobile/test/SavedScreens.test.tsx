@@ -134,7 +134,14 @@ test('deleting a folder asks for confirmation and keeps its games in All', async
   await press(copy.deleteFolder);
   expect(api.state.folders[zelda].deleted).toBe(true);
   expect(api.isSaved(10)).toBe(true);
-  expect(mockBack).toHaveBeenCalled();
+  expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+test('when the open folder is deleted elsewhere, the screen goes back once', async () => {
+  const { zelda } = await setup(SavedFolder, 'zelda');
+  expect(mockBack).not.toHaveBeenCalled();
+  await act(async () => { api.deleteFolder(zelda); });
+  expect(mockBack).toHaveBeenCalledTimes(1);
 });
 
 test('cancel closes the menu without changes', async () => {

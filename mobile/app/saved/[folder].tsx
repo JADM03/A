@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { CatalogGame } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionMenu, type MenuSpec } from '../../src/components/ActionMenu';
@@ -32,6 +32,12 @@ export default function SavedFolder() {
   const system = folder === INTERESTED || !!meta?.system;
   const title = folder === 'all' ? copy.allSaved : system ? copy.interestedFolder : meta && !meta.deleted ? meta.name : '';
   const items = gamesIn(saved.state, folder);
+  // The folder was deleted (here, or by a sync from another device): leave instead of showing an empty, nameless screen.
+  const gone = meta?.deleted === true && !system;
+  useEffect(() => {
+    if (gone) goBack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
 
   const confirm = (message: string, label: string, action: () => void) =>
     setMenu({ title, message, actions: [{ label, destructive: true, onPress: action }] });
@@ -47,7 +53,7 @@ export default function SavedFolder() {
           {
             label: copy.deleteFolder,
             destructive: true,
-            onPress: () => confirm(copy.confirmDeleteFolder, copy.deleteFolder, () => { saved.deleteFolder(folder); goBack(); }),
+            onPress: () => confirm(copy.confirmDeleteFolder, copy.deleteFolder, () => saved.deleteFolder(folder)),
           },
         ],
       });
