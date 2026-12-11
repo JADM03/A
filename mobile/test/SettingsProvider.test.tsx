@@ -49,7 +49,7 @@ test('setRegion persists, marks it chosen and changes the catalog prices region'
   await fireEvent.press(screen.getByText('pick-mx'));
   expect(await screen.findByText('MXN')).toBeTruthy();
   expect(urls).toContainEqual(expect.stringMatching(/\/prices\/mx\.json$/));
-  expect(JSON.parse((await store.getItem('settings:v1'))!)).toEqual({ version: 1, region: 'mx', language: 'en', regionChosen: true });
+  expect(JSON.parse((await store.getItem('settings:v1'))!)).toEqual({ version: 1, region: 'mx', language: 'en', regionChosen: true, languageChosen: false });
 });
 
 test('a stored chosen region is used from the first render and never replaced by the detected one', async () => {
@@ -82,47 +82,89 @@ test('setLanguage switches useCopy() and is persisted', async () => {
   await render(<SettingsProvider store={store} initial={enSettings}><Retry /></SettingsProvider>);
   await fireEvent.press(await screen.findByText('Retry'));
   expect(screen.getByText('Reintentar')).toBeTruthy();
-  expect(JSON.parse((await store.getItem('settings:v1'))!).language).toBe('es');
+  expect(JSON.parse((await store.getItem('settings:v1'))!)).toMatchObject({ language: 'es', languageChosen: true });
 });
 
-describe('mirror in the user document', () => {
+describe('settings in the user document', () => {
   const { AuthProvider } = require('../src/auth/AuthProvider') as typeof import('../src/auth/AuthProvider');
-  const { fakeAuthService, fakeCartRemote } = require('./helpers') as typeof import('./helpers');
+  const { fakeAuthService, fakeSettingsRemote } = require('./helpers') as typeof import('./helpers');
   const { act } = require('@testing-library/react-native') as typeof import('@testing-library/react-native');
   const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
 
-  function Lang() {
-    const { settings, setLanguage } = useSettings();
-    return <Pressable onPress={() => setLanguage('es')}><Text>{`lang-${settings.language}`}</Text></Pressable>;
+  function Probe() {
+    const { settings, setLanguage, setRegion } = useSettings();
+    return (
+      <>
+        <Pressable onPress={() => setLanguage('es')}><Text>to-es</Text></Pressable>
+        <Pressable onPress={() => setRegion('mx')}><Text>to-mx</Text></Pressable>
+        <Text>{`state-${settings.region}-${settings.language}`}</Text>
+      </>
+    );
   }
-  const tree = (auth: ReturnType<typeof fakeAuthService>, remote: ReturnType<typeof fakeCartRemote>) => (
+  const tree = (auth: ReturnType<typeof fakeAuthService>, remote: ReturnType<typeof fakeSettingsRemote>, store = memoryStore()) => (
     <AuthProvider service={auth}>
-      <SettingsProvider initial={enSettings} store={memoryStore()} remote={remote}><Lang /></SettingsProvider>
+      <SettingsProvider initial={enSettings} store={store} remote={remote}><Probe /></SettingsProvider>
     </AuthProvider>
   );
 
-  test('saves region and language on sign-in and whenever they change', async () => {
-    const remote = fakeCartRemote();
+  test('reads users/{uid} before writing: a cloud region chosen by hand replaces the detected one and nothing is written', async () => {
+    const remote = fakeSettingsRemote({ 'anon-1': { region: 'mx', regionChosen: true, language: 'en', languageChosen: false } });
     await render(tree(fakeAuthService(), remote));
     await settle();
-    expect(remote.settings).toEqual([{ uid: 'anon-1', region: 'us', language: 'en' }]);
-    await fireEvent.press(screen.getByText('lang-en'));
-    await settle();
-    expect(remote.settings).toEqual([
-      { uid: 'anon-1', region: 'us', language: 'en' },
-      { uid: 'anon-1', region: 'us', language: 'es' },
-    ]);
+    expect(remote.loads).toEqual(['anon-1']);
+    expect(screen.getByText('state-mx-en')).toBeTruthy();
+    expect(remote.saved).toEqual([]);
   });
 
-  test('errors are ignored and nothing is saved without a session', async () => {
-    const failing = fakeCartRemote({}, { fail: true });
-    await render(tree(fakeAuthService(), failing));
+  test('writes the detected values on sign-in when the cloud has none', async () => {
+    const remote = fakeSettingsRemote();
+    await render(tree(fakeAuthService(), remote));
     await settle();
-    expect(await screen.findByText('lang-en')).toBeTruthy();
+    expect(remote.saved).toEqual([{ uid: 'anon-1', settings: { region: 'us', language: 'en', regionChosen: false, languageChosen: false } }]);
+  });
 
-    const offline = fakeCartRemote();
-    await render(tree(fakeAuthService({ failAnonymous: 'network' }), offline));
+  test('setLanguage marks it as chosen and writes it with languageChosen true', async () => {
+    const remote = fakeSettingsRemote({ 'anon-1': { region: 'us', language: 'en', regionChosen: false, languageChosen: false } });
+    await render(tree(fakeAuthService(), remote));
     await settle();
-    expect(offline.settings).toEqual([]);
+    await fireEvent.press(screen.getByText('to-es'));
+    await settle();
+    expect(remote.saved).toEqual([{ uid: 'anon-1', settings: { region: 'us', language: 'es', regionChosen: false, languageChosen: true } }]);
+  });
+
+  test('setRegion writes all four fields', async () => {
+    const remote = fakeSettingsRemote({ 'anon-1': { region: 'us', language: 'en', regionChosen: false, languageChosen: false } });
+    await render(tree(fakeAuthService(), remote));
+    await settle();
+    await fireEvent.press(screen.getByText('to-mx'));
+    await settle();
+    expect(remote.saved).toEqual([{ uid: 'anon-1', settings: { region: 'mx', language: 'en', regionChosen: true, languageChosen: false } }]);
+  });
+
+  test('a failed load writes nothing and keeps local settings', async () => {
+    const remote = fakeSettingsRemote({}, { failLoad: true });
+    await render(tree(fakeAuthService(), remote));
+    await settle();
+    expect(screen.getByText('state-us-en')).toBeTruthy();
+    expect(remote.saved).toEqual([]);
+  });
+
+  test('a failed save is ignored', async () => {
+    const remote = fakeSettingsRemote({}, { failSave: true });
+    await render(tree(fakeAuthService(), remote));
+    await settle();
+    await fireEvent.press(screen.getByText('to-es'));
+    await settle();
+    expect(screen.getByText('state-us-es')).toBeTruthy();
+  });
+
+  test('nothing is read or written without a session', async () => {
+    const remote = fakeSettingsRemote();
+    await render(tree(fakeAuthService({ failAnonymous: 'network' }), remote));
+    await settle();
+    await fireEvent.press(screen.getByText('to-es'));
+    await settle();
+    expect(remote.loads).toEqual([]);
+    expect(remote.saved).toEqual([]);
   });
 });

@@ -1,10 +1,10 @@
 import { SUPPORTED_REGIONS } from '@shared/regions';
-import { defaultSettings, loadSettings, REGION_INFO, saveSettings } from '../src/settings/settings';
+import { defaultSettings, loadSettings, reconcileSettings, REGION_INFO, saveSettings, type Settings } from '../src/settings/settings';
 import { memoryStore } from './helpers';
 
 test('defaultSettings uses detection', () => {
   expect(defaultSettings({ timeZone: 'Europe/Madrid', regionCode: 'US', languageCode: 'en' }))
-    .toEqual({ version: 1, region: 'es', language: 'en', regionChosen: false });
+    .toEqual({ version: 1, region: 'es', language: 'en', regionChosen: false, languageChosen: false });
 });
 
 test('loadSettings: invalid region or language falls back', async () => {
@@ -22,9 +22,9 @@ test('a detected (not chosen) region follows the device on next start', async ()
 
 test('a chosen region wins over detection and survives a save/load round trip', async () => {
   const store = memoryStore();
-  await saveSettings(store, { version: 1, region: 'mx', language: 'es', regionChosen: true });
+  await saveSettings(store, { version: 1, region: 'mx', language: 'es', regionChosen: true, languageChosen: true });
   expect(await loadSettings(store, defaultSettings({ timeZone: 'Europe/Madrid' })))
-    .toEqual({ version: 1, region: 'mx', language: 'es', regionChosen: true });
+    .toEqual({ version: 1, region: 'mx', language: 'es', regionChosen: true, languageChosen: true });
 });
 
 test('every supported region has a name in both languages and a currency', () => {
@@ -33,4 +33,34 @@ test('every supported region has a name in both languages and a currency', () =>
     expect(REGION_INFO[r].name.es).not.toBe('');
     expect(REGION_INFO[r].currency).toMatch(/^[A-Z]{3}$/);
   }
+});
+
+const local = (o: Partial<Settings> = {}): Settings => ({ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: false, ...o });
+
+test('cloud choice wins over detected values', () => {
+  const r = reconcileSettings(local(), { region: 'mx', regionChosen: true, language: 'en', languageChosen: true });
+  expect(r.next).toMatchObject({ region: 'mx', regionChosen: true, language: 'en', languageChosen: true });
+  expect(r.push).toBeNull();
+});
+
+test('a hand-picked local value wins and is pushed', () => {
+  const r = reconcileSettings(local({ region: 'us', regionChosen: true }), { region: 'mx', regionChosen: true });
+  expect(r.next.region).toBe('us');
+  expect(r.push).toMatchObject({ region: 'us', regionChosen: true });
+});
+
+test('detected values are only written when the cloud has none', () => {
+  expect(reconcileSettings(local(), null).push).toEqual({ region: 'es', language: 'es', regionChosen: false, languageChosen: false });
+  expect(reconcileSettings(local(), { region: 'mx', language: 'en', regionChosen: false, languageChosen: false }).push).toBeNull();
+});
+
+test('stored settings without languageChosen load as not chosen and keep following the device', async () => {
+  const store = memoryStore({ 'settings:v1': JSON.stringify({ version: 1, region: 'es', language: 'es', regionChosen: false }) });
+  const s = await loadSettings(store, local({ language: 'en' }));
+  expect(s).toMatchObject({ language: 'en', languageChosen: false });
+});
+
+test('a hand-picked language survives a device change', async () => {
+  const store = memoryStore({ 'settings:v1': JSON.stringify({ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: true }) });
+  expect((await loadSettings(store, local({ language: 'en' }))).language).toBe('es');
 });

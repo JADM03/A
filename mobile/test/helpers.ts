@@ -120,7 +120,7 @@ export function authWrapper(svc: AuthService) {
 
 import type { Settings } from '../src/settings/settings';
 
-export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false };
+export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false, languageChosen: false };
 
 type RenderOptions = NonNullable<Parameters<typeof import('@testing-library/react-native').render>[1]>;
 
@@ -160,7 +160,6 @@ export interface FakeCartRemote extends CartRemote {
   pushed: number[][];
   /** Uids of each pull, in order. */
   pulls: string[];
-  settings: Array<{ uid: string; region: string; language: string }>;
   /** When true every call rejects. */
   fail: boolean;
   /** When true every call never settles. */
@@ -177,7 +176,7 @@ export function fakeCartRemote(initial: Record<string, CartState> = {}, opts: { 
   };
   const remote: FakeCartRemote = {
     data: Object.fromEntries(Object.entries(initial).map(([uid, cart]) => [uid, { ...cart }])),
-    pushed: [], pulls: [], settings: [],
+    pushed: [], pulls: [],
     fail: opts.fail ?? false,
     hang: opts.hang ?? false,
     pause() {
@@ -198,9 +197,41 @@ export function fakeCartRemote(initial: Record<string, CartState> = {}, opts: { 
       remote.data[uid] = cart;
       remote.pushed.push(items.map((i) => i.appid));
     },
-    async saveSettings(uid, s) {
-      await enter();
-      remote.settings.push({ uid, region: s.region, language: s.language });
+  };
+  return remote;
+}
+
+import type { RemoteSettings } from '../src/settings/settings';
+import type { SettingsRemote } from '../src/settings/settingsRemote';
+
+export interface FakeSettingsRemote extends SettingsRemote {
+  /** Server-side user documents by uid. */
+  data: Record<string, RemoteSettings>;
+  /** Every successful save, in order. */
+  saved: Array<{ uid: string; settings: Required<RemoteSettings> }>;
+  /** Uids of each load, in order. */
+  loads: string[];
+  /** When true load rejects. */
+  failLoad: boolean;
+  /** When true save rejects. */
+  failSave: boolean;
+}
+
+export function fakeSettingsRemote(initial: Record<string, RemoteSettings> = {}, opts: { failLoad?: boolean; failSave?: boolean } = {}): FakeSettingsRemote {
+  const remote: FakeSettingsRemote = {
+    data: { ...initial },
+    saved: [], loads: [],
+    failLoad: opts.failLoad ?? false,
+    failSave: opts.failSave ?? false,
+    async load(uid) {
+      remote.loads.push(uid);
+      if (remote.failLoad) throw new Error('remote unavailable');
+      return remote.data[uid] ?? null;
+    },
+    async save(uid, s) {
+      if (remote.failSave) throw new Error('remote unavailable');
+      remote.data[uid] = { ...s };
+      remote.saved.push({ uid, settings: { ...s } });
     },
   };
   return remote;

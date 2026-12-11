@@ -9,6 +9,16 @@ export interface Settings {
   language: Language;
   /** True once the user picked the region by hand; until then it follows the device on every start. */
   regionChosen: boolean;
+  /** True once the user picked the language by hand; until then it follows the device on every start. */
+  languageChosen: boolean;
+}
+
+/** The settings fields stored in users/{uid}; any may be missing. */
+export interface RemoteSettings {
+  region?: RegionCode;
+  language?: Language;
+  regionChosen?: boolean;
+  languageChosen?: boolean;
 }
 
 const KEY = 'settings:v1';
@@ -35,6 +45,7 @@ export function defaultSettings(env: { timeZone?: string | null; regionCode?: st
     region: detectRegion({ timeZone: env.timeZone, regionCode: env.regionCode }),
     language: detectLanguage(env.languageCode),
     regionChosen: false,
+    languageChosen: false,
   };
 }
 
@@ -49,7 +60,14 @@ export async function loadSettings(store: KeyValueStore, fallback: Settings): Pr
       (s.language !== 'en' && s.language !== 'es') ||
       typeof s.regionChosen !== 'boolean'
     ) return fallback;
-    return { version: 1, region: s.regionChosen ? s.region! : fallback.region, language: s.language, regionChosen: s.regionChosen };
+    const languageChosen = s.languageChosen === true;
+    return {
+      version: 1,
+      region: s.regionChosen ? s.region! : fallback.region,
+      language: languageChosen ? s.language : fallback.language,
+      regionChosen: s.regionChosen,
+      languageChosen,
+    };
   } catch {
     return fallback;
   }
@@ -57,4 +75,25 @@ export async function loadSettings(store: KeyValueStore, fallback: Settings): Pr
 
 export async function saveSettings(store: KeyValueStore, s: Settings): Promise<void> {
   await store.setItem(KEY, JSON.stringify(s));
+}
+
+/**
+ * Merges the stored settings with those in the account. A value picked by hand beats a detected one;
+ * between two hand-picked values the local one wins. `push` is what must be written to the account
+ * (all four fields), or null when the account is already right.
+ */
+export function reconcileSettings(local: Settings, remote: RemoteSettings | null): { next: Settings; push: RemoteSettings | null } {
+  const region = pick(local.region, local.regionChosen, remote?.region, remote?.regionChosen === true);
+  const language = pick(local.language, local.languageChosen, remote?.language, remote?.languageChosen === true);
+  const next: Settings = { version: 1, region: region.value, regionChosen: region.chosen, language: language.value, languageChosen: language.chosen };
+  const push = region.write || language.write
+    ? { region: next.region, language: next.language, regionChosen: next.regionChosen, languageChosen: next.languageChosen }
+    : null;
+  return { next, push };
+}
+
+function pick<T>(local: T, localChosen: boolean, cloud: T | undefined, cloudChosen: boolean): { value: T; chosen: boolean; write: boolean } {
+  if (localChosen) return { value: local, chosen: true, write: cloud !== local || !cloudChosen };
+  if (cloudChosen && cloud !== undefined) return { value: cloud, chosen: true, write: false };
+  return { value: local, chosen: false, write: cloud === undefined };
 }

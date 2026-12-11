@@ -6,7 +6,6 @@ export interface CartRemote {
   pull(uid: string): Promise<CartState>;
   /** One batch: each item is set at users/{uid}/cart/{appid}. */
   push(uid: string, items: CartItem[]): Promise<void>;
-  saveSettings(uid: string, s: { region: string; language: string }): Promise<void>;
 }
 
 /** Builds a cart from pulled documents, dropping any that are malformed or whose appid does not match the id. */
@@ -42,10 +41,6 @@ export function firestoreCartRemote(): CartRemote {
       const batch = writeBatch(db);
       for (const i of items) batch.set(doc(db, 'users', uid, 'cart', String(i.appid)), toDoc(i));
       await batch.commit();
-    },
-    async saveSettings(uid, s) {
-      const { doc, serverTimestamp, setDoc } = fs();
-      await setDoc(doc(getFirebase().db, 'users', uid), { region: s.region, language: s.language, updatedAt: serverTimestamp() }, { merge: true });
     },
   };
 }
