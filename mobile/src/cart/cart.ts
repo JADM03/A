@@ -1,3 +1,4 @@
+import { mergeLww } from '../sync/lww';
 import type { CatalogGame, PriceEntry, RegionPrices } from '@shared/catalog';
 
 export interface PriceAtAdd { final: number; currency: string; formatted: string }
@@ -68,7 +69,7 @@ export function estimateTotal(items: CartItem[], prices: RegionPrices): CartTota
   return { amount, currency: prices.currency, counted, excluded: items.length - counted };
 }
 
-function sameItem(a: CartItem, b: CartItem): boolean {
+export function sameItem(a: CartItem, b: CartItem): boolean {
   const pa = a.priceAtAdd;
   const pb = b.priceAtAdd;
   const samePrice = pa === pb || (!!pa && !!pb && pa.final === pb.final && pa.currency === pb.currency && pa.formatted === pb.formatted);
@@ -82,18 +83,7 @@ export function sameCart(a: CartState, b: CartState): boolean {
   return ka.every((k) => b[k] !== undefined && sameItem(a[k], b[k]));
 }
 
-/**
- * Per game the side with the greater updatedAt wins (a tie keeps local). Tombstones are items too,
- * so a removal only loses to a newer add. toPush holds the local winners that differ from remote.
- */
+/** Last-write-wins per game (see mergeLww). */
 export function mergeCarts(local: CartState, remote: CartState): { merged: CartState; toPush: CartItem[] } {
-  const merged: CartState = { ...remote };
-  const toPush: CartItem[] = [];
-  for (const [key, l] of Object.entries(local)) {
-    const r = remote[key];
-    if (r && r.updatedAt > l.updatedAt) continue;
-    merged[key] = l;
-    if (!r || !sameItem(l, r)) toPush.push(l);
-  }
-  return { merged, toPush };
+  return mergeLww(local, remote, sameItem);
 }

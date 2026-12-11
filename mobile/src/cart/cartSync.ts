@@ -1,5 +1,6 @@
-import { mergeCarts, type CartState } from './cart';
+import { sameItem, type CartState } from './cart';
 import type { CartRemote } from './cartRemote';
+import { syncLww } from '../sync/lww';
 
 export interface SyncDeps {
   remote: CartRemote;
@@ -9,20 +10,7 @@ export interface SyncDeps {
   isCurrent?: () => boolean;
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('sync timed out')), ms);
-  });
-  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
-}
-
 /** Pulls the remote cart, merges it with local, pushes the local winners and returns the merged cart. */
-export async function syncCart(uid: string, local: CartState, deps: SyncDeps): Promise<CartState> {
-  const ms = deps.timeoutMs ?? 15000;
-  const remote = await withTimeout(deps.remote.pull(uid), ms);
-  if (deps.isCurrent && !deps.isCurrent()) throw new Error('session changed during sync');
-  const { merged, toPush } = mergeCarts(local, remote);
-  if (toPush.length > 0) await withTimeout(deps.remote.push(uid, toPush), ms);
-  return merged;
+export function syncCart(uid: string, local: CartState, deps: SyncDeps): Promise<CartState> {
+  return syncLww(uid, local, { ...deps, same: sameItem });
 }
