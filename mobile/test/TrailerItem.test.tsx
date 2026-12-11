@@ -17,7 +17,7 @@ function makeProps() {
   };
   return {
     game: catalog[0], prices, height: 800, mounted: true, active: true, muted: true, paused: false,
-    inCart: false, userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onAddToCart: jest.fn(), onToggleCart: jest.fn(), onInfo: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
+    userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onAddToCart: jest.fn(), onInfo: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
   };
 }
 let props = makeProps();
@@ -114,13 +114,11 @@ describe('double tap and cart', () => {
     await wait(500);
     expect(props.onTogglePause).not.toHaveBeenCalled();
   });
-  test('overlay cart button toggles membership and follows inCart', async () => {
+  test('the overlay has no cart button', async () => {
     await render(<TrailerItem {...props} />);
-    await fireEvent.press(screen.getByLabelText(copy.addToCart));
-    expect(props.onToggleCart).toHaveBeenCalledWith(props.game);
-    expect(props.onToggleMute).not.toHaveBeenCalled();
-    await screen.rerender(<TrailerItem {...props} inCart />);
-    expect(screen.getByLabelText(copy.removeFromCart)).toBeTruthy();
+    expect(screen.queryByLabelText(copy.addToCart)).toBeNull();
+    expect(screen.queryByLabelText(copy.removeFromCart)).toBeNull();
+    expect(screen.getByLabelText(copy.save)).toBeTruthy();
   });
 });
 test('leaving the preload window releases the player', async () => {

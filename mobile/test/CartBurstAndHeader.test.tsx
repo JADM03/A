@@ -1,18 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { CartBurst } from '../src/components/CartBurst';
-import { CartButton } from '../src/components/CartButton';
 import { HeaderActions } from '../src/components/HeaderActions';
 import { en as copy } from '../src/i18n/strings';
 import { renderWithSettings as render } from './helpers';
-
-test('cart button label and press follow the state', async () => {
-  const onPress = jest.fn();
-  await render(<CartButton inCart={false} onPress={onPress} />);
-  await fireEvent.press(screen.getByRole('button', { name: copy.addToCart }));
-  expect(onPress).toHaveBeenCalledTimes(1);
-  await screen.rerender(<CartButton inCart onPress={onPress} />);
-  expect(screen.getByRole('button', { name: copy.removeFromCart })).toBeTruthy();
-});
 
 test('burst renders only after a trigger, never takes touches, and replays on each increment', async () => {
   await render(<CartBurst trigger={0} />);

@@ -20,17 +20,15 @@ export interface TrailerItemProps {
   muted: boolean;
   paused: boolean;
   userPaused: boolean;
-  inCart: boolean;
   onToggleMute(): void;
   onTogglePause(): void;
   onAddToCart(game: CatalogGame): void;
-  onToggleCart(game: CatalogGame): void;
   onInfo(appid: number): void;
   tracker: ViewTracker;
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, inCart, onToggleMute, onTogglePause, onAddToCart, onToggleCart, onInfo, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
@@ -101,9 +99,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         price={prices.prices[String(game.appid)]}
         currency={prices.currency}
         muted={muted}
-        inCart={inCart}
         onToggleMute={onToggleMute}
-        onToggleCart={() => onToggleCart(game)}
         onInfo={() => onInfo(game.appid)}
       />
       {userPaused && active && (

@@ -68,3 +68,13 @@ test('the details button adds the game to the cart and then shows it is in the c
   expect(screen.getByLabelText(copy.inCart)).toBeTruthy();
   expect(screen.queryByLabelText(copy.addToCart)).toBeNull();
 });
+
+test('has Add to cart and Save buttons', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  expect(await screen.findByLabelText(copy.addToCart)).toBeTruthy();
+  const save = screen.getByLabelText(copy.save);
+  await fireEvent.press(save);
+  expect(screen.getByLabelText(copy.saved)).toBeTruthy();
+  expect(screen.getByText(copy.chooseFolder)).toBeTruthy();
+});

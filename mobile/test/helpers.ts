@@ -137,7 +137,13 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
     wrapper: function SettingsWrapper({ children }: { children: React.ReactNode }) {
       const { ProfileProvider } = require('../src/feed/ProfileProvider') as typeof import('../src/feed/ProfileProvider');
       const { CartProvider } = require('../src/cart/CartProvider') as typeof import('../src/cart/CartProvider');
-      const cart = React.createElement(CartProvider, { store: cartStore ?? memoryStore(), children });
+      const { SavedProvider } = require('../src/saved/SavedProvider') as typeof import('../src/saved/SavedProvider');
+      const { ToastProvider } = require('../src/components/Toast') as typeof import('../src/components/Toast');
+      const { SaveActionProvider } = require('../src/components/FolderSheet') as typeof import('../src/components/FolderSheet');
+      const actions = React.createElement(SaveActionProvider, { children });
+      const toasts = React.createElement(ToastProvider, { children: actions });
+      const saved = React.createElement(SavedProvider, { store: memoryStore(), children: toasts });
+      const cart = React.createElement(CartProvider, { store: cartStore ?? memoryStore(), children: saved });
       const profile = React.createElement(ProfileProvider, { store: memoryStore(), children: cart });
       return React.createElement(SettingsProvider, { initial: enSettings, store: memoryStore(), children: profile });
     },

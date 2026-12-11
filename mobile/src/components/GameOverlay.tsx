@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
-import { CartButton } from './CartButton';
+import { SaveButton } from './SaveButton';
 
 interface Props {
   game: CatalogGame;
@@ -13,8 +13,6 @@ interface Props {
   currency: string;
   muted: boolean;
   onToggleMute(): void;
-  inCart: boolean;
-  onToggleCart(): void;
   onInfo(): void;
 }
 
@@ -37,7 +35,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   );
 }
 
-export function GameOverlay({ game, price, currency, muted, inCart, onToggleMute, onToggleCart, onInfo }: Props) {
+export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   return (
@@ -54,7 +52,7 @@ export function GameOverlay({ game, price, currency, muted, inCart, onToggleMute
         {game.releaseDateRaw !== '' && <Text style={styles.date}>{game.releaseDateRaw}</Text>}
       </View>
       <View style={[styles.actions, { bottom: insets.bottom + 24 }]}>
-        <CartButton inCart={inCart} onPress={onToggleCart} />
+        <SaveButton game={game} />
         <Pressable style={styles.action} onPress={onToggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
           <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color="#fff" />
         </Pressable>

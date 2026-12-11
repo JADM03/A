@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../../src/cart/CartProvider';
 import { ErrorState } from '../../src/components/ErrorState';
 import { PriceLine } from '../../src/components/GameOverlay';
+import { useSaveAction } from '../../src/components/FolderSheet';
 import { useCatalog } from '../../src/data/CatalogDataProvider';
+import { useSaved } from '../../src/saved/SavedProvider';
 import { useCopy } from '../../src/settings/SettingsProvider';
 
 export default function GameDetails() {
@@ -16,6 +18,8 @@ export default function GameDetails() {
   const catalog = useCatalog();
   const copy = useCopy();
   const cart = useCart();
+  const { isSaved } = useSaved();
+  const toggleSave = useSaveAction();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const backButton = (
@@ -41,6 +45,7 @@ export default function GameDetails() {
   }
 
   const inCart = cart.has(game.appid);
+  const saved = isSaved(game.appid);
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
@@ -58,6 +63,16 @@ export default function GameDetails() {
           >
             <Ionicons name={inCart ? 'checkmark' : 'cart-outline'} size={22} color={inCart ? '#fff' : '#000'} />
             <Text style={[styles.cartText, inCart && styles.cartTextOn]}>{inCart ? copy.inCart : copy.addToCart}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.saveButton, saved && styles.saveButtonOn]}
+            onPress={() => toggleSave(game)}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? copy.saved : copy.save}
+            accessibilityState={{ selected: saved }}
+          >
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
+            <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
           </Pressable>
           {game.releaseDateRaw !== '' && <Text style={styles.meta}>{game.releaseDateRaw}</Text>}
           {!game.comingSoon && <Text style={styles.meta}>{copy.reviews(game.reviewCount)}</Text>}
@@ -91,6 +106,9 @@ const styles = StyleSheet.create({
   cartButtonOn: { backgroundColor: 'rgba(255,255,255,0.18)' },
   cartText: { color: '#000', fontSize: 17, fontWeight: '700' },
   cartTextOn: { color: '#fff' },
+  saveButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)' },
+  saveButtonOn: { borderWidth: 1, borderColor: '#a4d007' },
+  saveText: { color: '#fff', fontSize: 17, fontWeight: '700' },
   meta: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   tag: { color: '#fff', fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },

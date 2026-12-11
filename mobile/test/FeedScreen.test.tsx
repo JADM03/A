@@ -119,8 +119,6 @@ describe('cart header', () => {
     await act(async () => { jest.advanceTimersByTime(300); });
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.getByLabelText(`${copy.cart} (1)`)).toBeTruthy();
-    // The overlay button now offers to remove the game.
-    expect(screen.getAllByLabelText(copy.removeFromCart)).toHaveLength(1);
     await fireEvent.press(screen.getByLabelText(`${copy.cart} (1)`));
     expect(mockPush).toHaveBeenCalledWith('/cart');
     await fireEvent.press(screen.getByLabelText(copy.settings));
