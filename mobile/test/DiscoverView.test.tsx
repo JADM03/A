@@ -5,6 +5,7 @@ import { Pressable, Text } from 'react-native';
 import { DiscoverView } from '../src/components/DiscoverView';
 import type { CatalogData } from '../src/data/catalogClient';
 import { en as copy } from '../src/i18n/strings';
+import { ProfileProvider } from '../src/feed/ProfileProvider';
 import { MuteProvider } from '../src/feed/MuteProvider';
 import { useProfile } from '../src/feed/ProfileProvider';
 import { useFeed } from '../src/feed/useFeed';
@@ -269,4 +270,50 @@ test('a hidden game no longer appears in For you', async () => {
   await fireEvent.press(screen.getByText('open-feed'));
   expect(ids.length).toBeGreaterThan(0);
   expect(ids).not.toContain(1);
+});
+
+test('Undo after the queue finished returns to that last game', async () => {
+  await show({ store: stored(queue([1, 2], 1, 0)) });
+  await fireEvent.press(screen.getByText(copy.notInterested));
+  expect(screen.getByText(copy.queueDone)).toBeTruthy();
+  await fireEvent.press(screen.getByText(copy.undo));
+  expect(screen.getByText('Game 2')).toBeTruthy();
+  expect(screen.getByText(copy.queueProgress(2, 2))).toBeTruthy();
+  expect(probe.profile.hidden).toEqual([]);
+});
+
+test('Undo after Another queue unhides and reverts the signal but leaves the new queue alone', async () => {
+  const store = stored(queue([1], 0, 0));
+  await show({ store });
+  await fireEvent.press(screen.getByText(copy.notInterested));
+  await fireEvent.press(screen.getByText(copy.anotherQueue));
+  await act(async () => {});
+  const fresh = (await loadDiscover(store))!;
+  await fireEvent.press(screen.getByText(copy.undo));
+  await act(async () => {});
+  expect(probe.profile.hidden).toEqual([]);
+  expect(probe.profile.weights.Action).toBe(0);
+  expect(await loadDiscover(store)).toEqual(fresh);
+  expect(fresh.index).toBe(0);
+  expect(screen.getByText(copy.queueProgress(1, 12))).toBeTruthy();
+});
+
+test('the queue is not built before the stored profile has loaded, so hidden games stay out', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  const base = memoryStore({ 'profile:v1': JSON.stringify({ version: 1, weights: {}, signalCount: 0, seen: [], hidden: [1, 2, 3] }) });
+  const slow = { ...base, getItem: async (k: string) => { await gate; return base.getItem(k); } };
+  const store = memoryStore();
+  await render(
+    <ProfileProvider store={slow}>
+      <MuteProvider><DiscoverView data={dataFor()} focused store={store} rng={seeded(3)} /></MuteProvider>
+    </ProfileProvider>,
+  );
+  await act(async () => {});
+  expect(await loadDiscover(store)).toBeNull();
+  await act(async () => { release(); });
+  await act(async () => {});
+  const q = (await loadDiscover(store))!;
+  expect(q.appids).toHaveLength(11);
+  expect(q.appids.some((id) => [1, 2, 3].includes(id))).toBe(false);
 });

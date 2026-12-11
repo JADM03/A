@@ -32,10 +32,10 @@ function Home({ data }: { data: CatalogData }) {
   // Both feeds stay mounted so each keeps its position; the hidden one is paused and does not take touches.
   return (
     <View style={styles.container}>
-      <View style={[StyleSheet.absoluteFill, tab !== 'forYou' && styles.hidden]} pointerEvents={tab === 'forYou' ? 'auto' : 'none'}>
+      <View style={[StyleSheet.absoluteFill, tab !== 'forYou' && styles.hidden]} pointerEvents={tab === 'forYou' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'forYou'} importantForAccessibility={tab === 'forYou' ? 'auto' : 'no-hide-descendants'}>
         <FeedView data={data} filter={filter} focused={screenFocused && tab === 'forYou'} emptyMessage={emptyMessage(copy, data, filter, platform)} />
       </View>
-      <View style={[StyleSheet.absoluteFill, tab !== 'discover' && styles.hidden]} pointerEvents={tab === 'discover' ? 'auto' : 'none'}>
+      <View style={[StyleSheet.absoluteFill, tab !== 'discover' && styles.hidden]} pointerEvents={tab === 'discover' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'discover'} importantForAccessibility={tab === 'discover' ? 'auto' : 'no-hide-descendants'}>
         <DiscoverView data={data} focused={screenFocused && tab === 'discover'} />
       </View>
       <TopBar tab={tab} onTab={setTab} />

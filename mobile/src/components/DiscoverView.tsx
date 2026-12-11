@@ -43,7 +43,7 @@ export function DiscoverView({ data, focused, store, rng = Math.random }: Props)
   const toast = useToast();
   const { add } = useCart();
   const { muted, toggleMute } = useMute();
-  const { profile, record, markSeen, hide, unhide, revert } = useProfile();
+  const { profile, loaded, record, markSeen, hide, unhide, revert } = useProfile();
   const { saveInterested } = useSaved();
   // Only used to drive playback; Discover records no automatic view signals.
   const [tracker] = useState(() => new ViewTracker());
@@ -77,12 +77,13 @@ export function DiscoverView({ data, focused, store, rng = Math.random }: Props)
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
-    if (!focused || started.current) return;
+    // Wait for the stored profile so the queue never ignores seen or hidden games.
+    if (!focused || !loaded || started.current) return;
     started.current = true;
     loadDiscover(storeRef.current)
       .catch(() => null)
       .then((stored) => { if (mounted.current) commit(stored ?? buildQueue()); });
-  }, [focused, commit, buildQueue]);
+  }, [focused, loaded, commit, buildQueue]);
 
   const answer = useCallback((kind: Answer) => {
     if (queueRef.current === null) return;
@@ -90,6 +91,7 @@ export function DiscoverView({ data, focused, store, rng = Math.random }: Props)
     const game = now.game;
     if (game === null) return;
     const index = now.queue.index;
+    const answered = now.queue;
     if (kind === 'notInterested') {
       record('notInterested', game.genres);
       hide(game.appid);
@@ -108,7 +110,8 @@ export function DiscoverView({ data, focused, store, rng = Math.random }: Props)
           unhide(game.appid);
           revert('notInterested', game.genres);
           setUserPaused(false);
-          if (queueRef.current) commit({ ...queueRef.current, index });
+          // Only rewind the queue this answer belonged to; a newer queue is left alone.
+          if (queueRef.current?.appids === answered.appids) commit({ ...queueRef.current, index });
         },
       });
     } else if (kind === 'interested') {

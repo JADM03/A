@@ -9,6 +9,8 @@ const SAVE_DEBOUNCE_MS = 1000;
 
 interface ProfileContextValue {
   profile: Profile;
+  /** True once the stored profile has been read (updates before that are replayed on top of it). */
+  loaded: boolean;
   record(kind: SignalKind, genres: string[]): void;
   markSeen(appid: number): void;
   hide(appid: number): void;
@@ -23,6 +25,7 @@ type Update = (p: Profile) => Profile;
 export function ProfileProvider({ children, store }: { children: ReactNode; store?: KeyValueStore }) {
   const storeRef = useRef<KeyValueStore>(store ?? AsyncStorage);
   const [profile, setProfile] = useState<Profile>(emptyProfile);
+  const [loaded, setLoaded] = useState(false);
   // Updates made before the stored profile has loaded are replayed on top of it.
   const pending = useRef<Update[] | null>([]);
 
@@ -35,6 +38,7 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
         const updates = pending.current ?? [];
         pending.current = null;
         setProfile(updates.reduce((p, u) => u(p), loaded));
+        setLoaded(true);
       });
     return () => { cancelled = true; };
   }, []);
@@ -72,8 +76,8 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
   const unhide = useCallback((appid: number) => update((p) => unhideIn(p, appid)), [update]);
   const revert = useCallback((kind: SignalKind, genres: string[]) => update((p) => revertSignal(p, kind, genres)), [update]);
   const value = useMemo(
-    () => ({ profile, record, markSeen, hide, unhide, revert }),
-    [profile, record, markSeen, hide, unhide, revert],
+    () => ({ profile, loaded, record, markSeen, hide, unhide, revert }),
+    [profile, loaded, record, markSeen, hide, unhide, revert],
   );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
