@@ -46,7 +46,7 @@ App Expo (React Native + TypeScript) con el feed de tráilers. Descarga el catá
 - **Gestos:** un toque pausa o reanuda el tráiler, un botón aparte activa o quita el sonido y el doble toque añade el juego al carrito.
 - **Pestañas:** "Para ti" (feed personalizado) y "Descubrir".
 - **Búsqueda:** por nombre de juego; también sugiere categorías, y al elegir una se abre un feed aparte de esa categoría sin perder el sitio en "Para ti".
-- **Descubrir:** una cola de 12 juegos fuera de tus gustos, con "Me interesa", "No me interesa" y "Saltar". Deslizar hacia arriba equivale a "No me interesa", y "Deshacer" recupera la última decisión.
+- **Descubrir:** una cola de 12 juegos fuera de tus gustos, con "Me interesa", "No me interesa" y "Saltar". Deslizar hacia arriba equivale a "No me interesa", y tras "No me interesa" aparece un aviso con "Deshacer" para recuperar ese juego.
 - **Guardados:** el botón "Guardar" del lateral guarda el juego sin comprarlo, en "Todos los guardados" o en carpetas propias (con la carpeta de sistema "Me interesa"). Se ven en la pantalla "Guardados" (🔖 en la cabecera).
 
 Para ejecutarla (requiere Node.js 22 LTS):
@@ -62,7 +62,7 @@ npx expo start
 
 ## Cuenta y carrito
 
-- **Cuenta anónima:** al abrir la app se crea una cuenta anónima de Firebase, sin pedir nada. Con ella el carrito ya se guarda en la nube. Los guardados y las carpetas también se sincronizan con la cuenta. Si Firebase no está configurado, la app funciona solo en el dispositivo (ver [docs/firebase-setup.md](docs/firebase-setup.md)).
+- **Cuenta anónima:** al abrir la app se crea una cuenta anónima de Firebase, sin pedir nada. Con ella el carrito ya se guarda en la nube. Los guardados y las carpetas también se sincronizan con la cuenta, así que se recuperan en otro dispositivo al iniciar sesión con ella. Si Firebase no está configurado, la app funciona solo en el dispositivo (ver [docs/firebase-setup.md](docs/firebase-setup.md)).
 - **Registro opcional:** desde Ajustes se puede crear una cuenta con correo y contraseña (o iniciar sesión en una existente). Así el carrito se recupera en otro dispositivo o tras reinstalar la app.
 - **Carrito sincronizado:** se añade con doble toque, se guarda en el dispositivo y se sincroniza con la cuenta cuando hay conexión.
 - **"Llevar a Steam":** es un recorrido guiado, no un solo toque. Steam no ofrece una API pública para rellenar su carrito, así que la app abre cada juego en un navegador embebido para que lo añadas tú a tu carrito de Steam y termines en él. Con una API oficial sería un solo toque.

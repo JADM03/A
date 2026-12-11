@@ -1,6 +1,6 @@
 # Configurar Firebase para GameFeed
 
-GameFeed usa Firebase para guardar el carrito y los ajustes de cada persona en la nube. Mientras no completes esta guía, la app funciona igual, pero solo en el dispositivo (sin sincronización). Todo cabe en el plan gratuito (Spark).
+GameFeed usa Firebase para guardar el carrito, los juegos guardados, las carpetas y los ajustes de cada persona en la nube. Mientras no completes esta guía, la app funciona igual, pero solo en el dispositivo (sin sincronización). Todo cabe en el plan gratuito (Spark).
 
 ## 1. Crear el proyecto
 
@@ -34,7 +34,7 @@ GameFeed usa Firebase para guardar el carrito y los ajustes de cada persona en l
 2. Borra lo que haya y pega el contenido completo del archivo `firebase/firestore.rules` de este repositorio.
 3. Pulsa **Publicar**.
 
-Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}` y su carrito) y validan los tipos básicos de lo que se guarda.
+Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}`, su carrito `users/{uid}/cart`, sus juegos guardados `users/{uid}/saved` y sus carpetas `users/{uid}/folders`) y validan los tipos básicos de lo que se guarda.
 
 ## Actualizar las reglas tras el plan 4
 
