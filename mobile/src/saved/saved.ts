@@ -2,6 +2,8 @@ import { mergeLww, type Versioned } from '../sync/lww';
 
 export const INTERESTED = 'interested';
 export const MAX_FOLDER_NAME = 40;
+/** The Firestore rules reject a game that is in more folders than this. */
+export const MAX_GAME_FOLDERS = 50;
 
 export interface SavedGame extends Versioned {
   appid: number; name: string; headerImage: string; savedAt: number; folders: string[];
@@ -65,6 +67,7 @@ function cleanFolders(s: SavedState, ids: string[]): string[] {
   for (const id of ids) {
     const f = s.folders[id];
     if (f && !f.deleted && !out.includes(id)) out.push(id);
+    if (out.length === MAX_GAME_FOLDERS) break;
   }
   return out;
 }

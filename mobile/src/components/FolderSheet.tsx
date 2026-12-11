@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSaved } from '../saved/SavedProvider';
-import { INTERESTED, liveFolders, MAX_FOLDER_NAME } from '../saved/saved';
+import { INTERESTED, liveFolders, MAX_FOLDER_NAME, MAX_GAME_FOLDERS } from '../saved/saved';
 import { useCopy } from '../settings/SettingsProvider';
 import { useToast } from './Toast';
 
@@ -37,18 +37,23 @@ export function FolderSheet({ game, onClose }: Props) {
 
   if (game === null) return <Modal visible={false} transparent animationType="slide" />;
 
-  const toggle = (id: string) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggle = (id: string) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < MAX_GAME_FOLDERS ? [...s, id] : s));
   const submitNew = () => {
     const id = saved.createFolder(draft);
     if (id !== null) {
-      setSelection((s) => (s.includes(id) ? s : [...s, id]));
+      setSelection((s) => (s.includes(id) || s.length >= MAX_GAME_FOLDERS ? s : [...s, id]));
       setDraft('');
       setCreating(false);
     }
   };
   // Every way of closing the sheet applies the choice; dismissing without ticking anything never saves the game.
   const apply = (dismiss: boolean) => {
-    if (saved.isSaved(game.appid)) saved.setFolders(game.appid, selection);
+    if (saved.isSaved(game.appid)) {
+      // An unchanged selection writes nothing: it would bump updatedAt and could overwrite another device's change.
+      const current = saved.state.games[String(game.appid)].folders;
+      const same = current.length === selection.length && selection.every((id) => current.includes(id));
+      if (!same) saved.setFolders(game.appid, selection);
+    }
     else if (!dismiss || selection.length > 0) saved.save(game, selection);
     onClose();
   };

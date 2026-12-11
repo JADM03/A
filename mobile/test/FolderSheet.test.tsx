@@ -2,6 +2,7 @@ import type { CatalogGame } from '@shared/catalog';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { FolderSheet } from '../src/components/FolderSheet';
 import { en as copy } from '../src/i18n/strings';
+import { MAX_GAME_FOLDERS } from '../src/saved/saved';
 import { useSaved, type SavedApi } from '../src/saved/SavedProvider';
 import { game, renderWithSettings as render } from './helpers';
 
@@ -82,4 +83,25 @@ test('the folder name input is limited to 40 characters', async () => {
   await setup();
   await fireEvent.press(screen.getByText(`+ ${copy.newFolder}`));
   expect(screen.getByPlaceholderText(copy.folderName).props.maxLength).toBe(40);
+});
+
+test('closing with the same selection does not write the game again', async () => {
+  const { onClose } = await setup();
+  const before = api.state.games['3'].updatedAt;
+  await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+  await fireEvent.press(screen.getByText(copy.done));
+  expect(api.state.games['3'].updatedAt).toBe(before);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('a game cannot be ticked into more than MAX_GAME_FOLDERS folders', async () => {
+  await setup();
+  await act(async () => { for (let i = 0; i < MAX_GAME_FOLDERS + 2; i++) api.createFolder(`Extra ${i}`); });
+  const boxes = () => screen.getAllByRole('checkbox');
+  for (const box of boxes()) {
+    if (box.props.accessibilityState?.checked !== true) await fireEvent.press(box);
+  }
+  expect(boxes().filter((b) => b.props.accessibilityState?.checked === true)).toHaveLength(MAX_GAME_FOLDERS);
+  await fireEvent.press(screen.getByText(copy.done));
+  expect(api.state.games['3'].folders).toHaveLength(MAX_GAME_FOLDERS);
 });

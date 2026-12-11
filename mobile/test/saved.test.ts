@@ -1,6 +1,6 @@
 import {
   emptySaved, savedReducer, normalizeFolderName, findFolderByName, liveFolders, gamesIn, isSaved,
-  mergeSaved, INTERESTED, type SavedState, type SavedAction,
+  mergeSaved, INTERESTED, MAX_GAME_FOLDERS, type SavedState, type SavedAction,
 } from '../src/saved/saved';
 
 const g = (appid: number) => ({ appid, name: `G${appid}`, headerImage: `h${appid}` });
@@ -9,6 +9,18 @@ function run(actions: SavedAction[], s: SavedState = emptySaved()): SavedState {
 }
 
 describe('savedReducer', () => {
+  it('keeps at most MAX_GAME_FOLDERS folders per game, so a synced batch is never rejected by the rules', () => {
+    const ids = Array.from({ length: MAX_GAME_FOLDERS + 5 }, (_, i) => `f${i}`);
+    const withFolders = run(ids.map((id, i) => ({ type: 'createFolder', id, name: `F${i}`, now: 1 }) as SavedAction));
+    const s = run([
+      { type: 'save', game: g(1), folders: ids, now: 2 },
+      { type: 'save', game: g(2), now: 2 },
+      { type: 'setFolders', appid: 2, folders: ids, now: 3 },
+    ], withFolders);
+    expect(s.games['1'].folders).toEqual(ids.slice(0, MAX_GAME_FOLDERS));
+    expect(s.games['2'].folders).toEqual(ids.slice(0, MAX_GAME_FOLDERS));
+  });
+
   it('save adds to all with no folders; saving again is a no-op; unsave tombstones it', () => {
     const s1 = run([{ type: 'save', game: g(1), now: 10 }]);
     expect(s1.games['1']).toEqual({ ...g(1), savedAt: 10, folders: [], updatedAt: 10, deleted: false });
