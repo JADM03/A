@@ -6,7 +6,7 @@ export const TOAST_MS = 4000;
 
 export interface ToastAction { label: string; onPress(): void }
 
-interface ToastApi { show(message: string, action?: ToastAction): void }
+interface ToastApi { show(message: string, action?: ToastAction): void; setOffset(px: number): void }
 
 interface Shown { id: number; message: string; action?: ToastAction }
 
@@ -16,6 +16,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<Shown | null>(null);
+  const [offset, setOffset] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
 
@@ -31,12 +32,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [clear]);
   useEffect(() => clear, [clear]);
 
-  const api = useMemo<ToastApi>(() => ({ show }), [show]);
+  const api = useMemo<ToastApi>(() => ({ show, setOffset }), [show]);
   return (
     <ToastContext.Provider value={api}>
       {children}
       {toast && (
-        <View style={[styles.wrap, { bottom: insets.bottom + 16 }]}>
+        <View testID="toast-wrap" style={[styles.wrap, { bottom: insets.bottom + 16 + offset }]}>
           <View key={toast.id} style={styles.toast} accessibilityLiveRegion="polite">
             <Text style={styles.message}>{toast.message}</Text>
             {toast.action && (
@@ -59,6 +60,15 @@ export function useToast(): ToastApi {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error('useToast must be used inside <ToastProvider>');
   return ctx;
+}
+
+/** Raises the toast by `px` while the calling screen is mounted (0 puts it back), so it never covers the screen's controls. */
+export function useToastOffset(px: number): void {
+  const { setOffset } = useToast();
+  useEffect(() => {
+    setOffset(px);
+    return () => setOffset(0);
+  }, [px, setOffset]);
 }
 
 const styles = StyleSheet.create({

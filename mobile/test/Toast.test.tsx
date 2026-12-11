@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Pressable, Text } from 'react-native';
-import { ToastProvider, useToast } from '../src/components/Toast';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { ToastProvider, useToast, useToastOffset } from '../src/components/Toast';
 import { renderWithSettings as render } from './helpers';
 
 function Trigger({ onAction }: { onAction?: () => void }) {
@@ -39,4 +39,19 @@ test('the action runs and dismisses the toast', async () => {
   await fireEvent.press(screen.getByText('Act'));
   expect(onAction).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('second')).toBeNull();
+});
+
+function Raised({ px, on }: { px: number; on: boolean }) {
+  useToastOffset(on ? px : 0);
+  return null;
+}
+
+test('a focused screen can raise the toast above its controls, and it drops back afterwards', async () => {
+  const bottom = () => StyleSheet.flatten(screen.getByTestId('toast-wrap').props.style).bottom;
+  const tree = (on: boolean) => <ToastProvider><Raised px={200} on={on} /><Trigger /></ToastProvider>;
+  await render(tree(true));
+  await fireEvent.press(screen.getByText('one'));
+  expect(bottom()).toBe(200 + 16);
+  await screen.rerender(tree(false));
+  expect(bottom()).toBe(16);
 });

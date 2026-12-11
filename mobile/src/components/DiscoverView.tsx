@@ -16,7 +16,7 @@ import { usePlaybackPaused } from '../feed/useAppActive';
 import { ViewTracker } from '../feed/viewTracker';
 import { useSaved } from '../saved/SavedProvider';
 import { useCopy } from '../settings/SettingsProvider';
-import { useToast } from './Toast';
+import { useToast, useToastOffset } from './Toast';
 import { TOP_BAR_HEIGHT } from './TopBar';
 import { TrailerItem } from './TrailerItem';
 
@@ -41,6 +41,7 @@ export function DiscoverView({ data, focused, store, rng = Math.random }: Props)
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  useToastOffset(focused ? CONTROLS_HEIGHT + insets.bottom : 0);
   const { add } = useCart();
   const { muted, toggleMute } = useMute();
   const { profile, loaded, record, markSeen, hide, unhide, revert } = useProfile();

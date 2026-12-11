@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { CatalogGame } from '@shared/catalog';
 import { useEffect, useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { DiscoverView } from '../src/components/DiscoverView';
 import type { CatalogData } from '../src/data/catalogClient';
 import { en as copy } from '../src/i18n/strings';
@@ -113,6 +113,13 @@ test('Not interested records notInterested, hides the game, marks it seen and mo
   expect(screen.getByText('Game 1')).toBeTruthy();
   expect(screen.getByText(copy.queueProgress(1, 3))).toBeTruthy();
   expect((await loadDiscover(store))!.index).toBe(0);
+});
+
+test('the toast sits above the answer buttons while Discover is focused', async () => {
+  await show({ store: stored(queue([1, 2, 3])) });
+  await fireEvent.press(screen.getByText(copy.notInterested));
+  const bottom = StyleSheet.flatten(screen.getByTestId('toast-wrap').props.style).bottom as number;
+  expect(bottom).toBeGreaterThanOrEqual(120);
 });
 
 describe('swiping', () => {
