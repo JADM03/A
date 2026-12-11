@@ -13,7 +13,7 @@ const scroll = (y: number) => ({ nativeEvent: { contentOffset: { x: 0, y } } });
 async function renderList(onActiveChange: jest.Mock) {
   await render(
     <FeedList
-      items={items} prices={prices} platform="native" active={0} muted paused={false}
+      items={items} prices={prices} platform="native" active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
       tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
     />,
   );
@@ -54,7 +54,7 @@ describe('filter change', () => {
 
   const element = (list: typeof items, listKey: string) => (
     <FeedList
-      items={list} prices={prices} platform="native" active={0} muted paused={false}
+      items={list} prices={prices} platform="native" active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
       tracker={new ViewTracker()} onActiveChange={jest.fn()} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey={listKey}
     />
   );
@@ -90,14 +90,14 @@ test('scroll ends left over from the previous list are ignored for a moment afte
     const onActiveChange = jest.fn();
     await render(
       <FeedList
-        items={items} prices={prices} platform="native" active={0} muted paused={false}
+        items={items} prices={prices} platform="native" active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
         tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
       />,
     );
     await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
     await screen.rerender(
       <FeedList
-        items={catalog.slice(10, 15)} prices={prices} platform="native" active={0} muted paused={false}
+        items={catalog.slice(10, 15)} prices={prices} platform="native" active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
         tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="genre:RPG"
       />,
     );

@@ -2,14 +2,18 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithSettings as render } from './helpers';
 import { Platform } from 'react-native';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
+import * as expoVideo from 'expo-video';
 import Index from '../app/index';
 import { en as copy } from '../src/i18n/strings';
 import type { KeyValueStore } from '../src/data/catalogClient';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
+import { MuteProvider } from '../src/feed/MuteProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';
+import { ViewTracker } from '../src/feed/viewTracker';
 import { catalog, prices, seeded } from './fixtures';
 import { fakeFetch, memoryStore } from './helpers';
 
+const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
@@ -24,14 +28,16 @@ function renderFeedScreen({ catalog: games, fetchFn, profileStore = memoryStore(
   return render(
     <CatalogDataProvider region="us" deps={{ fetchFn: fetchFn ?? fakeFetch(routes), store: memoryStore() }}>
       <ProfileProvider store={profileStore}>
-        <Index />
+        <MuteProvider>
+          <Index />
+        </MuteProvider>
       </ProfileProvider>
     </CatalogDataProvider>,
   );
 }
 
 let random: jest.SpyInstance;
-beforeEach(() => { mockPush.mockClear(); random = jest.spyOn(Math, 'random').mockImplementation(seeded(7)); });
+beforeEach(() => { resetPlayers(); mockPush.mockClear(); random = jest.spyOn(Math, 'random').mockImplementation(seeded(7)); });
 afterEach(() => random.mockRestore());
 
 test('filter with no matches shows the empty state and chips stay usable', async () => {
@@ -126,5 +132,54 @@ describe('cart header', () => {
     await screen.findByText(copy.chips.all);
     expect(screen.getByRole('button', { name: copy.cart })).toBeTruthy();
     expect(screen.queryByText('0')).toBeNull();
+  });
+});
+
+describe('tap to pause', () => {
+  afterEach(() => jest.useRealTimers());
+
+  async function renderLaidOutFeed() {
+    await renderFeedScreen({ catalog: catalogWithoutUpcoming });
+    await screen.findByText(copy.chips.all);
+    await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+    jest.useFakeTimers();
+  }
+  const tapOnce = async () => {
+    await fireEvent.press(screen.getAllByTestId('trailer-item')[0]);
+    await act(async () => { jest.advanceTimersByTime(300); });
+  };
+
+  test('pausing then swiping starts the next trailer playing', async () => {
+    await renderLaidOutFeed();
+    const [first, second] = players;
+    expect(first.playing).toBe(true);
+    await tapOnce();
+    expect(first.playing).toBe(false);
+    expect(screen.getByTestId('play-icon')).toBeTruthy();
+    await fireEvent(screen.getByTestId('feed-pager'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 800 } } });
+    expect(second.playing).toBe(true);
+    expect(screen.queryByTestId('play-icon')).toBeNull();
+  });
+
+  test('a second tap resumes the same trailer', async () => {
+    await renderLaidOutFeed();
+    await tapOnce();
+    await tapOnce();
+    expect(players[0].playing).toBe(true);
+    expect(screen.queryByTestId('play-icon')).toBeNull();
+  });
+
+  test('time paused does not count as watching', async () => {
+    const pause = jest.spyOn(ViewTracker.prototype, 'pause');
+    const resume = jest.spyOn(ViewTracker.prototype, 'resume');
+    await renderLaidOutFeed();
+    pause.mockClear();
+    resume.mockClear();
+    await tapOnce();
+    expect(pause).toHaveBeenCalled();
+    await tapOnce();
+    expect(resume).toHaveBeenCalled();
+    pause.mockRestore();
+    resume.mockRestore();
   });
 });

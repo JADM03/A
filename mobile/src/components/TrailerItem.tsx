@@ -1,5 +1,6 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { pickSource, type Platform } from '../feed/eligibility';
@@ -18,8 +19,10 @@ export interface TrailerItemProps {
   active: boolean;
   muted: boolean;
   paused: boolean;
+  userPaused: boolean;
   inCart: boolean;
   onToggleMute(): void;
+  onTogglePause(): void;
   onAddToCart(game: CatalogGame): void;
   onToggleCart(game: CatalogGame): void;
   onInfo(appid: number): void;
@@ -27,7 +30,7 @@ export interface TrailerItemProps {
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, inCart, onToggleMute, onAddToCart, onToggleCart, onInfo, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, inCart, onToggleMute, onTogglePause, onAddToCart, onToggleCart, onInfo, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
@@ -43,13 +46,13 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
 
   const [burst, setBurst] = useState(0);
   // The detector always calls the latest handlers, so it only has to be recreated per game.
-  const handlers = useRef({ onToggleMute, onAddToCart });
-  handlers.current = { onToggleMute, onAddToCart };
+  const handlers = useRef({ onTogglePause, onAddToCart });
+  handlers.current = { onTogglePause, onAddToCart };
   const detector = useMemo(() => createTapDetector({
-    onSingle: () => handlers.current.onToggleMute(),
+    onSingle: () => handlers.current.onTogglePause(),
     onDouble: () => { handlers.current.onAddToCart(game); setBurst((n) => n + 1); },
   }), [game]);
-  // A pending single tap must not toggle the sound after unmount or once the item is no longer active.
+  // A pending single tap must not pause or resume after unmount or once the item is no longer active.
   useEffect(() => { if (!active) detector.cancel(); }, [active, detector]);
   useEffect(() => detector.cancel, [detector]);
 
@@ -99,9 +102,15 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         currency={prices.currency}
         muted={muted}
         inCart={inCart}
+        onToggleMute={onToggleMute}
         onToggleCart={() => onToggleCart(game)}
         onInfo={() => onInfo(game.appid)}
       />
+      {userPaused && active && (
+        <View testID="play-icon" style={styles.playIcon}>
+          <Ionicons name="play" size={64} color="rgba(255,255,255,0.8)" />
+        </View>
+      )}
       <CartBurst trigger={burst} />
     </Pressable>
   );
@@ -114,6 +123,7 @@ const BACKDROP_BLUR = 25;
 const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: '#000', overflow: 'hidden' },
   backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
+  playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   unavailableText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

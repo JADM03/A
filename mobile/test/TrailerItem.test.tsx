@@ -17,7 +17,7 @@ function makeProps() {
   };
   return {
     game: catalog[0], prices, height: 800, mounted: true, active: true, muted: true, paused: false,
-    inCart: false, onToggleMute: jest.fn(), onAddToCart: jest.fn(), onToggleCart: jest.fn(), onInfo: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
+    inCart: false, userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onAddToCart: jest.fn(), onToggleCart: jest.fn(), onInfo: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
   };
 }
 let props = makeProps();
@@ -71,17 +71,25 @@ describe('double tap and cart', () => {
   afterEach(() => jest.useRealTimers());
   const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 
-  test('a single tap toggles the sound only after the double-tap window', async () => {
+  test('a single tap calls onTogglePause and not mute', async () => {
     await render(<TrailerItem {...props} />);
     await fireEvent.press(screen.getByTestId('trailer-item'));
     await wait(249);
-    expect(props.onToggleMute).not.toHaveBeenCalled();
+    expect(props.onTogglePause).not.toHaveBeenCalled();
     await wait(1);
-    expect(props.onToggleMute).toHaveBeenCalledTimes(1);
+    expect(props.onTogglePause).toHaveBeenCalledTimes(1);
+    expect(props.onToggleMute).not.toHaveBeenCalled();
     expect(props.onAddToCart).not.toHaveBeenCalled();
   });
 
-  test('double tap on a trailer adds to cart and does not toggle sound', async () => {
+  test('shows the play icon while userPaused', async () => {
+    await render(<TrailerItem {...props} />);
+    expect(screen.queryByTestId('play-icon')).toBeNull();
+    await screen.rerender(<TrailerItem {...props} userPaused />);
+    expect(screen.getByTestId('play-icon')).toBeTruthy();
+  });
+
+  test('a double tap adds to cart and does not toggle pause', async () => {
     await render(<TrailerItem {...props} />);
     expect(screen.queryByTestId('cart-burst')).toBeNull();
     await fireEvent.press(screen.getByTestId('trailer-item'));
@@ -90,6 +98,7 @@ describe('double tap and cart', () => {
     await wait(500);
     expect(props.onAddToCart).toHaveBeenCalledTimes(1);
     expect(props.onAddToCart).toHaveBeenCalledWith(props.game);
+    expect(props.onTogglePause).not.toHaveBeenCalled();
     expect(props.onToggleMute).not.toHaveBeenCalled();
     expect(screen.getByTestId('cart-burst')).toBeTruthy();
   });
@@ -98,12 +107,12 @@ describe('double tap and cart', () => {
     await fireEvent.press(screen.getByTestId('trailer-item'));
     await screen.rerender(<TrailerItem {...props} active={false} />);
     await wait(500);
-    expect(props.onToggleMute).not.toHaveBeenCalled();
+    expect(props.onTogglePause).not.toHaveBeenCalled();
     await screen.rerender(<TrailerItem {...props} active />);
     await fireEvent.press(screen.getByTestId('trailer-item'));
     await screen.unmount();
     await wait(500);
-    expect(props.onToggleMute).not.toHaveBeenCalled();
+    expect(props.onTogglePause).not.toHaveBeenCalled();
   });
   test('overlay cart button toggles membership and follows inCart', async () => {
     await render(<TrailerItem {...props} />);

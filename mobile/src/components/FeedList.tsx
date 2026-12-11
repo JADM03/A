@@ -16,9 +16,12 @@ interface Props {
   active: number;
   muted: boolean;
   paused: boolean;
+  /** The user paused this trailer with a tap: shows the play icon. `paused` already includes it. */
+  userPaused: boolean;
   tracker: ViewTracker;
   onActiveChange(index: number): void;
   onToggleMute(): void;
+  onTogglePause(): void;
   onInfo(appid: number): void;
   /** A new key scrolls the list back to the top (used when the filter replaces the items). */
   listKey: string;
@@ -31,7 +34,7 @@ const STALE_SCROLL_MS = 300;
 const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
-export function FeedList({ items, prices, platform, active, muted, paused, tracker, onActiveChange, onToggleMute, onInfo, listKey }: Props) {
+export function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, listKey }: Props) {
   const { has, add, toggle } = useCart();
   const [height, setHeight] = useState(0);
   const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
@@ -110,15 +113,17 @@ export function FeedList({ items, prices, platform, active, muted, paused, track
       active={index === active}
       muted={muted}
       paused={paused}
+      userPaused={userPaused}
       inCart={has(item.appid)}
       onToggleMute={onToggleMute}
+      onTogglePause={onTogglePause}
       onAddToCart={onAddToCart}
       onToggleCart={onToggleCart}
       onInfo={onInfo}
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, has, onAddToCart, onToggleCart, onToggleMute, onInfo, tracker, platform]);
+  ), [prices, height, active, muted, paused, userPaused, has, onAddToCart, onToggleCart, onToggleMute, onTogglePause, onInfo, tracker, platform]);
 
   return (
     <View style={styles.container} onLayout={onLayout} testID="feed-list">

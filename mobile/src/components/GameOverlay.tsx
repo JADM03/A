@@ -12,6 +12,7 @@ interface Props {
   price?: PriceEntry;
   currency: string;
   muted: boolean;
+  onToggleMute(): void;
   inCart: boolean;
   onToggleCart(): void;
   onInfo(): void;
@@ -36,7 +37,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   );
 }
 
-export function GameOverlay({ game, price, currency, muted, inCart, onToggleCart, onInfo }: Props) {
+export function GameOverlay({ game, price, currency, muted, inCart, onToggleMute, onToggleCart, onInfo }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   return (
@@ -54,10 +55,9 @@ export function GameOverlay({ game, price, currency, muted, inCart, onToggleCart
       </View>
       <View style={[styles.actions, { bottom: insets.bottom + 24 }]}>
         <CartButton inCart={inCart} onPress={onToggleCart} />
-        {/* Not pressable on purpose: a tap falls through to the trailer, which toggles the sound. */}
-        <View style={[styles.action, styles.noTouch]} accessibilityLabel={muted ? copy.soundOff : copy.soundOn}>
+        <Pressable style={styles.action} onPress={onToggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
           <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color="#fff" />
-        </View>
+        </Pressable>
         <Pressable style={styles.action} onPress={onInfo} accessibilityRole="button" accessibilityLabel={copy.gameDetails} hitSlop={8}>
           <Ionicons name="information-circle-outline" size={28} color="#fff" />
         </Pressable>
@@ -70,7 +70,6 @@ const shadow = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 
 
 const styles = StyleSheet.create({
   passThrough: { pointerEvents: 'box-none' },
-  noTouch: { pointerEvents: 'none' },
   gradient: { pointerEvents: 'none', position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   info: { pointerEvents: 'none', position: 'absolute', left: 16, right: 80, bottom: 0, gap: 6 },
   name: { color: '#fff', fontSize: 22, fontWeight: '700', ...shadow },

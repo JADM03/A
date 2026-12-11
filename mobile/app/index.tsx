@@ -13,6 +13,7 @@ import { useCatalog } from '../src/data/CatalogDataProvider';
 import { FEED_CONFIG } from '../src/feed/config';
 import { isEligible, type Platform } from '../src/feed/eligibility';
 import { buildChips, filterKey, type FeedFilter } from '../src/feed/filters';
+import { useMute } from '../src/feed/MuteProvider';
 import { useProfile } from '../src/feed/ProfileProvider';
 import { usePlaybackPaused } from '../src/feed/useAppActive';
 import { useFeed } from '../src/feed/useFeed';
@@ -46,11 +47,16 @@ function Feed({ data }: { data: CatalogData }) {
   const { profile, record, markSeen } = useProfile();
   const [filter, setFilter] = useState<FeedFilter>({ kind: 'all' });
   const { items, loadMore } = useFeed({ data, profile, filter, platform });
-  const [muted, setMuted] = useState(true);
+  const { muted, toggleMute } = useMute();
   const [tracker] = useState(() => new ViewTracker());
   // Opening the details screen blurs this one, which pauses playback and dwell time.
   const paused = usePlaybackPaused(useIsFocused());
-  const { active, onActiveChange, reset } = useViewSession({ tracker, items, paused, record, markSeen });
+  // A tap pauses the trailer; it stays paused when the system pause ends, and a new item starts playing.
+  const [userPaused, setUserPaused] = useState(false);
+  const { active, onActiveChange, reset: resetSession } = useViewSession({ tracker, items, paused: paused || userPaused, record, markSeen });
+  useEffect(() => setUserPaused(false), [active]);
+  const reset = useCallback(() => { setUserPaused(false); resetSession(); }, [resetSession]);
+  const onTogglePause = useCallback(() => setUserPaused((p) => !p), []);
   const chips = useMemo(() => buildChips(data.catalog.games), [data.catalog.games]);
 
   const hasItems = items.length > 0;
@@ -58,7 +64,6 @@ function Feed({ data }: { data: CatalogData }) {
     if (hasItems && active >= items.length - FEED_CONFIG.loadMoreThreshold) loadMore();
   }, [active, hasItems, items.length, loadMore]);
 
-  const onToggleMute = useCallback(() => setMuted((m) => !m), []);
   const onInfo = useCallback((appid: number) => router.push(`/game/${appid}`), [router]);
 
   const onSelectFilter = useCallback((next: FeedFilter) => {
@@ -78,10 +83,12 @@ function Feed({ data }: { data: CatalogData }) {
           platform={platform}
           active={active}
           muted={muted}
-          paused={paused}
+          paused={paused || userPaused}
+          userPaused={userPaused}
           tracker={tracker}
           onActiveChange={onActiveChange}
-          onToggleMute={onToggleMute}
+          onToggleMute={toggleMute}
+          onTogglePause={onTogglePause}
           onInfo={onInfo}
           listKey={filterKey(filter)}
         />

@@ -6,7 +6,7 @@ import { game } from './helpers';
 const g = game({ appid: 10, name: 'Hollow Test', genres: ['Action', 'Indie'], releaseDateRaw: '3 Mar, 2026' });
 
 test('discounted game shows final price, struck initial and badge', async () => {
-  await render(<GameOverlay game={g} price={{ initial: 2000, final: 1000, discountPercent: 50, formatted: '$10.00' }} currency="USD" muted inCart={false} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
+  await render(<GameOverlay game={g} price={{ initial: 2000, final: 1000, discountPercent: 50, formatted: '$10.00' }} currency="USD" muted inCart={false} onToggleMute={jest.fn()} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
   expect(screen.getByText('Hollow Test')).toBeTruthy();
   expect(screen.getByText('$10.00')).toBeTruthy();
   expect(screen.getByText('$20.00')).toBeTruthy();
@@ -14,28 +14,34 @@ test('discounted game shows final price, struck initial and badge', async () => 
   expect(screen.getByText('3 Mar, 2026')).toBeTruthy();
 });
 test('full price shows no struck price and no badge', async () => {
-  await render(<GameOverlay game={g} price={{ initial: 2000, final: 2000, discountPercent: 0, formatted: '$20.00' }} currency="USD" muted inCart={false} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
+  await render(<GameOverlay game={g} price={{ initial: 2000, final: 2000, discountPercent: 0, formatted: '$20.00' }} currency="USD" muted inCart={false} onToggleMute={jest.fn()} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
   expect(screen.getAllByText('$20.00')).toHaveLength(1);
   expect(screen.queryByText(/%/)).toBeNull();
 });
 test('upcoming game shows release text and no price', async () => {
-  await render(<GameOverlay game={{ ...g, comingSoon: true, releaseDateRaw: 'Q2 2027' }} currency="USD" muted inCart={false} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
+  await render(<GameOverlay game={{ ...g, comingSoon: true, releaseDateRaw: 'Q2 2027' }} currency="USD" muted inCart={false} onToggleMute={jest.fn()} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
   expect(screen.getByText(/Coming soon/)).toBeTruthy();
   expect(screen.getByText(/Q2 2027/)).toBeTruthy();
   expect(screen.queryByText(/\$/)).toBeNull();
 });
 test('free game says Free to play; genres capped at 3', async () => {
-  await render(<GameOverlay game={{ ...g, isFree: true, genres: ['A', 'B', 'C', 'D'] }} currency="USD" muted inCart={false} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
+  await render(<GameOverlay game={{ ...g, isFree: true, genres: ['A', 'B', 'C', 'D'] }} currency="USD" muted inCart={false} onToggleMute={jest.fn()} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
   expect(screen.getByText('Free to play')).toBeTruthy();
   expect(screen.getByText('C')).toBeTruthy();
   expect(screen.queryByText('D')).toBeNull();
 });
 test('info button calls onInfo; sound icon follows muted', async () => {
   const onInfo = jest.fn();
-  await render(<GameOverlay game={g} currency="USD" muted inCart={false} onToggleCart={jest.fn()} onInfo={onInfo} />);
+  await render(<GameOverlay game={g} currency="USD" muted inCart={false} onToggleMute={jest.fn()} onToggleCart={jest.fn()} onInfo={onInfo} />);
   expect(screen.getByLabelText('Sound off')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Game details'));
   expect(onInfo).toHaveBeenCalledTimes(1);
-  await screen.rerender(<GameOverlay game={g} currency="USD" muted={false} inCart={false} onToggleCart={jest.fn()} onInfo={onInfo} />);
+  await screen.rerender(<GameOverlay game={g} currency="USD" muted={false} inCart={false} onToggleMute={jest.fn()} onToggleCart={jest.fn()} onInfo={onInfo} />);
   expect(screen.getByLabelText('Sound on')).toBeTruthy();
+});
+test('the sound icon is a button that calls onToggleMute', async () => {
+  const onToggleMute = jest.fn();
+  await render(<GameOverlay game={g} currency="USD" muted inCart={false} onToggleMute={onToggleMute} onToggleCart={jest.fn()} onInfo={jest.fn()} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sound off' }));
+  expect(onToggleMute).toHaveBeenCalledTimes(1);
 });
