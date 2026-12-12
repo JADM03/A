@@ -46,6 +46,7 @@ const PREFETCH_AHEAD = 6;
 export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, listKey }, ref) {
   const { add } = useCart();
   const [height, setHeight] = useState(0);
+  const [scrubbing, setScrubbing] = useState(false);
   const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
 
   // Last index handed to onActiveChange, so a drag end and a momentum end for the same page
@@ -140,6 +141,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       onNotInterested={onNotInterested}
       onInterested={onInterested}
       interested={isInterested?.(item.appid)}
+      onScrubbingChange={setScrubbing}
       tracker={tracker}
       platform={platform}
     />
@@ -156,6 +158,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
           keyExtractor={keyFor}
           extraData={renderItem} // changes whenever active/muted/paused/height change
           pagingEnabled
+          scrollEnabled={!scrubbing}
           decelerationRate="fast"
           showsVerticalScrollIndicator={false}
           drawDistance={height}

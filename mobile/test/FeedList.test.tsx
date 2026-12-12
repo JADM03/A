@@ -114,3 +114,18 @@ test('scroll ends left over from the previous list are ignored for a moment afte
     jest.useRealTimers();
   }
 });
+
+test('while scrubbing, the feed list cannot scroll', async () => {
+  const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+  resetPlayers();
+  const list = await renderList(jest.fn());
+  expect(list.props.scrollEnabled).not.toBe(false);
+  players[0].duration = 60;
+  await act(async () => players[0].emit('timeUpdate', { currentTime: 5 }));
+  const bar = screen.getByTestId('timeline');
+  await fireEvent(bar, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 28 } } });
+  await fireEvent(bar, 'responderGrant', { nativeEvent: { locationX: 50 } });
+  expect(screen.getByTestId('feed-pager').props.scrollEnabled).toBe(false);
+  await fireEvent(bar, 'responderRelease', { nativeEvent: { locationX: 50 } });
+  expect(screen.getByTestId('feed-pager').props.scrollEnabled).not.toBe(false);
+});

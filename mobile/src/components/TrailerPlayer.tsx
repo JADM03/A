@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { ViewTracker } from '../feed/viewTracker';
 import { recordFirstFrame } from '../perf/metrics';
@@ -15,13 +15,22 @@ interface Props {
   rate: number;
   tracker: ViewTracker;
   onError(): void;
+  /** Reported only while active: on every time update, after a seek and when the duration becomes known. */
+  onProgress?(current: number, duration: number): void;
 }
+
+export interface TrailerPlayerHandle {
+  seek(seconds: number): void;
+  enterFullscreen(): Promise<void>;
+}
+
+const FULLSCREEN_OPTIONS = { enable: true, orientation: 'landscape' } as const;
 
 /**
  * One player per mounted item (active ± 1). Neighbours load and render their first frame while
  * paused, so swiping to them starts almost instantly; unmounting releases the native player.
  */
-export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted, rate, tracker, onError }: Props) {
+export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function TrailerPlayer({ appid, source, thumbnail, active, paused, muted, rate, tracker, onError, onProgress }, ref) {
   const player = useVideoPlayer(source, (p) => {
     p.loop = true;
     p.muted = muted;
@@ -31,8 +40,33 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
   const [frameShown, setFrameShown] = useState(false);
   const [errored, setErrored] = useState(false);
 
-  const live = useRef({ active, tracker, onError });
-  live.current = { active, tracker, onError };
+  const live = useRef({ active, paused, tracker, onError, onProgress });
+  live.current = { active, paused, tracker, onError, onProgress };
+  const videoRef = useRef<VideoView>(null);
+  // Last second seen, to put the trailer back where it was when native full screen hands it back reset.
+  const lastTime = useRef(0);
+  const report = (current: number = player.currentTime) => {
+    if (live.current.active) live.current.onProgress?.(current, player.duration);
+  };
+  const reportRef = useRef(report);
+  reportRef.current = report;
+
+  useImperativeHandle(ref, () => ({
+    seek(seconds: number) {
+      if (!(player.duration > 0)) return;
+      const to = Math.min(Math.max(seconds, 0), player.duration);
+      player.currentTime = to;
+      lastTime.current = to;
+      reportRef.current(to);
+    },
+    enterFullscreen: async () => { await videoRef.current?.enterFullscreen(); },
+  }), [player]);
+
+  const onFullscreenExit = () => {
+    if (Math.abs(player.currentTime - lastTime.current) > 0.5) player.currentTime = lastTime.current;
+    if (live.current.active && !live.current.paused) player.play();
+    else player.pause();
+  };
   // `active` lags one commit behind the pager, which switches the tracker to the next game
   // synchronously; checking the measured appid keeps late events off the new view.
   const measuring = () => live.current.active && live.current.tracker.currentAppid === appid;
@@ -42,6 +76,8 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
   useEffect(() => {
     const subs = [
       player.addListener('timeUpdate', ({ currentTime }) => {
+        lastTime.current = currentTime;
+        reportRef.current(currentTime);
         if (measuringRef.current() && player.duration > 0) live.current.tracker.progress(currentTime / player.duration);
       }),
       // Emitted on every loop as well (loop = true), which is what counts replays.
@@ -50,6 +86,7 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
       }),
       player.addListener('statusChange', ({ status }) => {
         if (status === 'error') { setErrored(true); live.current.onError(); }
+        if (status === 'readyToPlay') reportRef.current();
       }),
     ];
     return () => subs.forEach((s) => s.remove());
@@ -63,8 +100,9 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
     if (active && !paused) player.play();
     else player.pause();
     // Coming back to a trailer starts it over, like the rest of the feed.
-    if (wasActive.current && !active) player.currentTime = 0;
+    if (wasActive.current && !active) { player.currentTime = 0; lastTime.current = 0; }
     wasActive.current = active;
+    if (active) reportRef.current();
   }, [player, active, paused]);
 
   // First-frame metric: time from becoming active to the first rendered frame; 0 if preloading
@@ -102,8 +140,11 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
       <VideoView
         testID="video-view"
         style={StyleSheet.absoluteFill}
+        ref={videoRef}
         player={player}
         nativeControls={false}
+        fullscreenOptions={FULLSCREEN_OPTIONS}
+        onFullscreenExit={onFullscreenExit}
         contentFit="contain"
         onFirstFrameRender={onFirstFrameRender}
       />
@@ -118,7 +159,7 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
       )}
     </>
   );
-}
+});
 
 const LOADING_DELAY_MS = 600;
 

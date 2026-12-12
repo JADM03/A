@@ -229,3 +229,13 @@ test('the sound button over the trailer toggles the global mute and the player',
   expect(screen.getByLabelText(copy.soundOff)).toBeTruthy();
   expect(players.every((p) => p.muted === true)).toBe(true);
 });
+
+test('the details page has the timeline and the full screen button', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  expect(await screen.findByText('Released')).toBeTruthy();
+  expect(screen.getByTestId('timeline')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText(copy.fullScreen));
+  const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+  expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+});

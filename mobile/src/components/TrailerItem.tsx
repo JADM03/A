@@ -1,7 +1,7 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { usePlayback } from '../feed/PlaybackProvider';
@@ -10,7 +10,8 @@ import type { ViewTracker } from '../feed/viewTracker';
 import { useCopy } from '../settings/SettingsProvider';
 import { CartBurst } from './CartBurst';
 import { GameOverlay } from './GameOverlay';
-import { TrailerPlayer } from './TrailerPlayer';
+import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
+import { Timeline } from './Timeline';
 
 export interface TrailerItemProps {
   game: CatalogGame;
@@ -28,13 +29,15 @@ export interface TrailerItemProps {
   /** Discover: both answers must be given to show the side buttons. */
   onNotInterested?(game: CatalogGame): void;
   onInterested?(game: CatalogGame): void;
+  /** The timeline is being dragged: the list must not scroll. */
+  onScrubbingChange?(scrubbing: boolean): void;
   /** The game is in the Interested folder (Discover). */
   interested?: boolean;
   tracker: ViewTracker;
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, onScrubbingChange, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const { speed } = usePlayback();
   const source = pickSource(game.trailer, platform);
@@ -48,6 +51,19 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   useEffect(() => {
     if (active && failed && tracker.currentAppid === game.appid) tracker.errored();
   }, [active, failed, tracker, game.appid]);
+
+  const playerRef = useRef<TrailerPlayerHandle>(null);
+  const [progress, setProgress] = useState({ current: 0, duration: 0 });
+  // Progress belongs to the active trailer: a new game starts from an empty bar.
+  useEffect(() => {
+    if (active) return;
+    setProgress({ current: 0, duration: 0 });
+  }, [active, game.appid]);
+  const scrubbingRef = useRef(onScrubbingChange);
+  scrubbingRef.current = onScrubbingChange;
+  const onScrub = useCallback((scrubbing: boolean) => scrubbingRef.current?.(scrubbing), []);
+  // An item that disappears mid-drag must not leave the list locked.
+  useEffect(() => () => scrubbingRef.current?.(false), []);
 
   const [burst, setBurst] = useState(0);
   // The detector always calls the latest handlers, so it only has to be recreated per game.
@@ -84,6 +100,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
           paused={paused}
           muted={muted}
           rate={speed}
+          ref={playerRef}
+          onProgress={(current, duration) => setProgress((p) => (p.current === current && p.duration === duration ? p : { current, duration }))}
           tracker={tracker}
           onError={() => setFailedId(game.appid)}
         />
@@ -109,8 +127,14 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         muted={muted}
         onToggleMute={onToggleMute}
         onInfo={() => onInfo(game.appid)}
+        onFullScreen={mounted && !failed ? () => { void playerRef.current?.enterFullscreen(); } : undefined}
         answers={onNotInterested && onInterested ? { interested, onNotInterested: () => onNotInterested(game), onInterested: () => onInterested(game) } : undefined}
       />
+      {active && mounted && !failed && (
+        <View style={styles.timeline}>
+          <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={onScrub} />
+        </View>
+      )}
       {userPaused && active && (
         <View testID="play-icon" style={styles.playIcon}>
           <Ionicons name="play" size={64} color="rgba(255,255,255,0.8)" />
@@ -128,6 +152,7 @@ const BACKDROP_BLUR = 25;
 const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: '#000', overflow: 'hidden' },
   backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
+  timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   unavailableText: { color: '#fff', fontSize: 16, fontWeight: '600' },

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { CatalogGame, PriceEntry } from '@shared/catalog';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../cart/CartProvider';
@@ -18,7 +18,9 @@ import { ErrorState } from './ErrorState';
 import { useSaveAction } from './FolderSheet';
 import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
-import { TrailerPlayer } from './TrailerPlayer';
+import { FullScreenButton } from './FullScreenButton';
+import { Timeline } from './Timeline';
+import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
 
@@ -72,6 +74,9 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
   const tracker = useMemo(() => new ViewTracker(), []);
   const [userPaused, setUserPaused] = useState(false);
   const [failedId, setFailedId] = useState<number | null>(null);
+  const playerRef = useRef<TrailerPlayerHandle>(null);
+  const [progress, setProgress] = useState({ current: 0, duration: 0 });
+  const [scrubbing, setScrubbing] = useState(false);
 
   const source = pickSource(game.trailer, platform);
   const failed = source === null || failedId === game.appid;
@@ -90,7 +95,7 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
   const inCart = cart.has(game.appid);
   const saved = isSaved(game.appid);
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} scrollEnabled={!scrubbing}>
       <Pressable testID="details-trailer" style={[styles.media, { marginTop: insets.top }]} onPress={() => setUserPaused((p) => !p)} accessibilityRole="button" accessibilityLabel={copy.gameDetails}>
         {!failed ? (
           <TrailerPlayer
@@ -102,12 +107,20 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
             paused={!playing}
             muted={muted}
             rate={speed}
+            ref={playerRef}
+            onProgress={(current, duration) => setProgress((p) => (p.current === current && p.duration === duration ? p : { current, duration }))}
             tracker={tracker}
             onError={() => setFailedId(game.appid)}
           />
         ) : (
           <Image testID="details-image" source={{ uri: game.headerImage }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
         )}
+        {!failed && (
+          <View style={styles.timeline}>
+            <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={setScrubbing} />
+          </View>
+        )}
+        {!failed && <FullScreenButton style={styles.fullScreenButton} size={20} onPress={() => { void playerRef.current?.enterFullscreen(); }} />}
         {!failed && (
           <Pressable style={styles.muteButton} onPress={toggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
             <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color="#fff" />
@@ -219,6 +232,8 @@ const styles = StyleSheet.create({
   message: { color: '#fff', fontSize: 16, textAlign: 'center' },
   media: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#111', overflow: 'hidden' },
   playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+  timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  fullScreenButton: { position: 'absolute', right: 56, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   muteButton: { position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },

@@ -200,3 +200,40 @@ describe('loading indicator', () => {
     expect(screen.queryByTestId('trailer-loading')).toBeNull();
   });
 });
+
+describe('timeline and full screen', () => {
+  const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+  const touch = (x: number) => ({ nativeEvent: { locationX: x } });
+
+  test('the full screen button calls enterFullscreen on the active player', async () => {
+    await render(<TrailerItem {...props} mounted active />);
+    await fireEvent.press(screen.getByLabelText(copy.fullScreen));
+    expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  test('there is no full screen button without a playable trailer', async () => {
+    await render(<TrailerItem {...props} mounted={false} active={false} />);
+    expect(screen.queryByLabelText(copy.fullScreen)).toBeNull();
+  });
+
+  test('the timeline follows the trailer, seeks on release and reports scrubbing', async () => {
+    const onScrubbingChange = jest.fn();
+    await render(<TrailerItem {...props} mounted active onScrubbingChange={onScrubbingChange} />);
+    const [player] = players;
+    player.duration = 100;
+    await act(async () => player.emit('timeUpdate', { currentTime: 25 }));
+    const bar = screen.getByTestId('timeline');
+    await fireEvent(bar, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 28 } } });
+    expect(screen.getByTestId('timeline-fill').props.style).toEqual(expect.objectContaining({ width: '25%' }));
+    await fireEvent(bar, 'responderGrant', touch(100));
+    expect(onScrubbingChange).toHaveBeenLastCalledWith(true);
+    await fireEvent(bar, 'responderRelease', touch(100));
+    expect(player.currentTime).toBe(50);
+    expect(onScrubbingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test('an inactive item shows no timeline', async () => {
+    await render(<TrailerItem {...props} mounted active={false} />);
+    expect(screen.queryByTestId('timeline')).toBeNull();
+  });
+});
