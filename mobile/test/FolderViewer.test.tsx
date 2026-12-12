@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as expoVideo from 'expo-video';
 import { router } from 'expo-router';
-import { Dimensions } from 'react-native';
+import { Dimensions, FlatList } from 'react-native';
 import { en as copy } from '../src/i18n/strings';
 import { game, savedGame } from './helpers';
 import { renderApp, savedApi } from './routerHarness';
@@ -55,7 +55,7 @@ test('only the visible page plays', async () => {
   await openViewer(10);
   expect(await screen.findByText(copy.pagerPosition(1, 5))).toBeTruthy();
   await act(async () => { players.forEach((p) => p.setStatus('readyToPlay')); });
-  expect(players.length).toBeGreaterThan(0);
+  expect(players.filter((p) => p.release.mock.calls.length === 0).length).toBeGreaterThanOrEqual(2);
   expect(playing()).toBe(1);
   await swipeTo(1);
   await act(async () => { players.forEach((p) => p.setStatus('readyToPlay')); });
@@ -94,4 +94,30 @@ test('a game missing from the catalog shows its saved card in the viewer', async
   await openViewer(13);
   expect(await screen.findByText(copy.pagerPosition(4, 5))).toBeTruthy();
   expect(await screen.findByText(copy.notInCatalog)).toBeTruthy();
+});
+
+test('a sync that adds a game before the visible one keeps the same game on screen', async () => {
+  await openViewer(11, [11, 12, 13]);
+  expect(await screen.findByText(copy.pagerPosition(1, 3))).toBeTruthy();
+  await act(async () => { savedApi.restore(savedGame(10, { name: 'G10', savedAt: 5000, updatedAt: 2 })); });
+  expect(screen.getByText(copy.pagerPosition(2, 4))).toBeTruthy();
+  expect(screen.getAllByText('G11').length).toBeGreaterThan(0);
+});
+
+describe('realigning the list', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test('removing another game re-syncs the scroll position before paint, without animation; a swipe does not', async () => {
+    await openViewer(12);
+    expect(await screen.findByText(copy.pagerPosition(3, 5))).toBeTruthy();
+    const spy = jest.spyOn(FlatList.prototype, 'scrollToIndex');
+    await swipeTo(3);
+    expect(screen.getByText(copy.pagerPosition(4, 5))).toBeTruthy();
+    expect(spy).not.toHaveBeenCalled();
+    await swipeTo(2);
+    await act(async () => { savedApi.unsave(10); });
+    expect(screen.getByText(copy.pagerPosition(2, 4))).toBeTruthy();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({ index: 1, animated: false });
+  });
 });

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameDetailsView } from '../../../src/components/GameDetailsView';
@@ -35,6 +35,8 @@ export default function FolderViewer() {
   let index = -1;
   if (loaded && games.length > 0) {
     index = currentId === null ? -1 : games.findIndex((g) => g.appid === currentId);
+    // setState during render on purpose: the derived current game must be right in this very render, so the list
+    // never paints (or mounts) with a stale index; React re-runs the component before committing.
     if (currentId === null) {
       // First render with data: the requested game, or the first one when it is not in the folder.
       const start = Math.max(0, games.findIndex((g) => g.appid === Number(appid)));
@@ -53,7 +55,8 @@ export default function FolderViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, games.length]);
 
-  useEffect(() => {
+  // Before paint, so a list that shifted under the visible game is realigned without flashing a neighbour.
+  useLayoutEffect(() => {
     if (index < 0) return;
     lastIndex.current = index;
     if (index !== scrolledTo.current) {
