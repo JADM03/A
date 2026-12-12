@@ -107,3 +107,6 @@ Que ver tráileres se sienta como una app de vídeo moderna:
 2. El menú y el zoom solo están en el feed; la ficha y el visor tienen barra, pantalla completa y velocidad.
 3. La franja de 2x es del 20 % del ancho a cada lado.
 4. Con zoom se oculta también la barra de tiempo.
+5. El zoom se ancla en el centro del vídeo, no en el punto entre los dedos.
+6. En "Para ti", tras responder al último juego de la lista no se muestra el estado vacío.
+7. Al salir de la pantalla completa solo se recupera el segundo de entrada si el reproductor volvió cerca de 0.

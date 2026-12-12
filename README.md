@@ -10,8 +10,9 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - **Plan 3 de 5 — Carrito, usuarios, región, idioma y "Llevar a Steam":** [docs/plans/2026-12-10-carrito-usuarios-region-idioma.md](docs/plans/2026-12-10-carrito-usuarios-region-idioma.md)
 - **Plan 4 de 5 — Gestos, guardados, Discover, búsqueda y "Sin conexión":** [docs/plans/2026-12-10-cambios-tras-plan-3.md](docs/plans/2026-12-10-cambios-tras-plan-3.md) (diseño: [docs/specs/2026-12-10-cambios-tras-plan-3-design.md](docs/specs/2026-12-10-cambios-tras-plan-3-design.md))
 - **Ajustes tras probar el plan 4:** [docs/plans/2026-12-12-ajustes-tras-plan-4.md](docs/plans/2026-12-12-ajustes-tras-plan-4.md) (diseño: [docs/specs/2026-12-12-ajustes-tras-plan-4-design.md](docs/specs/2026-12-12-ajustes-tras-plan-4-design.md))
+- **Paquete 1 — Gestos y reproducción:** [docs/plans/2026-12-12-gestos-y-reproduccion.md](docs/plans/2026-12-12-gestos-y-reproduccion.md) (diseño: [docs/specs/2026-12-12-gestos-y-reproduccion-design.md](docs/specs/2026-12-12-gestos-y-reproduccion-design.md))
 - **Configuración de Firebase:** [docs/firebase-setup.md](docs/firebase-setup.md)
-- Planes pendientes: 5 — notificaciones y distribución.
+- Planes pendientes: paquete 2 — catálogo de 5.000 juegos y búsqueda en vivo; paquete 3 — comentarios, likes, compartir y chat; 5 — notificaciones y distribución.
 
 ## Estado (2026-12-12)
 
@@ -21,6 +22,7 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - [x] Plan 3 — carrito, usuarios, región, idioma y "Llevar a Steam": carrito propio sincronizado con cuenta de Firebase, ajustes de región e idioma, y recorrido guiado hacia el carrito de Steam.
 - [x] Plan 4 — gestos, guardados, Discover, búsqueda y "Sin conexión": toque para pausar, botón de silencio, guardados con carpetas, pestañas "Para ti" y "Descubrir", búsqueda con feed por categoría y pantalla sin conexión con reintento automático.
 - [x] Ajustes tras probar el plan 4: Descubrir como feed continuo, visor horizontal de carpeta, ficha para juegos fuera del catálogo y menú de carpeta con pulsación larga.
+- [x] Paquete 1 — gestos y reproducción: mantener pulsado para 2x o abrir el menú de velocidad, barra de tiempo con salto, pantalla completa y zoom con pellizco en el feed. La ficha de juego y el visor de carpeta también tienen la barra de tiempo, la pantalla completa y la velocidad de la sesión.
 
 ## Puesta en marcha
 
