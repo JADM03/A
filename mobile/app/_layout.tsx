@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
 import { CatalogDataProvider, useCatalog } from '../src/data/CatalogDataProvider';
@@ -10,6 +11,7 @@ import { OfflineOverlay } from '../src/components/OfflineOverlay';
 import { SaveActionProvider } from '../src/components/FolderSheet';
 import { ToastProvider } from '../src/components/Toast';
 import { MuteProvider } from '../src/feed/MuteProvider';
+import { PlaybackProvider } from '../src/feed/PlaybackProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';
 import { NetworkProvider } from '../src/net/NetworkProvider';
 import { SavedProvider } from '../src/saved/SavedProvider';
@@ -42,6 +44,7 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
         <CartProvider>
           <SavedProvider>
             <MuteProvider>
+              <PlaybackProvider>
               <ToastProvider>
                 <SaveActionProvider>
                   <StatusBar style="light" />
@@ -53,6 +56,7 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                   </View>
                 </SaveActionProvider>
               </ToastProvider>
+              </PlaybackProvider>
             </MuteProvider>
           </SavedProvider>
         </CartProvider>
@@ -73,12 +77,14 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, [hideSplash]);
   return (
-    <NetworkProvider>
-      <AuthProvider>
-        <SettingsProvider>
-          <RegionalApp onAnswered={hideSplash} />
-        </SettingsProvider>
-      </AuthProvider>
-    </NetworkProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <NetworkProvider>
+        <AuthProvider>
+          <SettingsProvider>
+            <RegionalApp onAnswered={hideSplash} />
+          </SettingsProvider>
+        </AuthProvider>
+      </NetworkProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -9,6 +9,7 @@ type Status = 'idle' | 'loading' | 'readyToPlay' | 'error';
 export class FakePlayer {
   loop = false;
   muted = false;
+  playbackRate = 1;
   currentTime = 0;
   duration = 0;
   timeUpdateEventInterval = 0;

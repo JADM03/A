@@ -12,6 +12,7 @@ interface Props {
   active: boolean;
   paused: boolean;
   muted: boolean;
+  rate: number;
   tracker: ViewTracker;
   onError(): void;
 }
@@ -20,10 +21,11 @@ interface Props {
  * One player per mounted item (active ± 1). Neighbours load and render their first frame while
  * paused, so swiping to them starts almost instantly; unmounting releases the native player.
  */
-export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted, tracker, onError }: Props) {
+export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted, rate, tracker, onError }: Props) {
   const player = useVideoPlayer(source, (p) => {
     p.loop = true;
     p.muted = muted;
+    p.playbackRate = rate;
     p.timeUpdateEventInterval = 0.25;
   });
   const [frameShown, setFrameShown] = useState(false);
@@ -54,6 +56,7 @@ export function TrailerPlayer({ appid, source, thumbnail, active, paused, muted,
   }, [player]);
 
   useEffect(() => { player.muted = muted; }, [player, muted]);
+  useEffect(() => { player.playbackRate = rate; }, [player, rate]);
 
   const wasActive = useRef(false);
   useEffect(() => {

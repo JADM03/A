@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { pickSource, type Platform } from '../feed/eligibility';
+import { usePlayback } from '../feed/PlaybackProvider';
 import { createTapDetector } from '../feed/tap';
 import type { ViewTracker } from '../feed/viewTracker';
 import { useCopy } from '../settings/SettingsProvider';
@@ -35,6 +36,7 @@ export interface TrailerItemProps {
 
 function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
+  const { speed } = usePlayback();
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
   const [failedId, setFailedId] = useState<number | null>(null);
@@ -81,6 +83,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
           active={active}
           paused={paused}
           muted={muted}
+          rate={speed}
           tracker={tracker}
           onError={() => setFailedId(game.appid)}
         />

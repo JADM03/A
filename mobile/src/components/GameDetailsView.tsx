@@ -8,6 +8,7 @@ import { useCart } from '../cart/CartProvider';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { useMute } from '../feed/MuteProvider';
+import { usePlayback } from '../feed/PlaybackProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
 import { ViewTracker } from '../feed/viewTracker';
 import type { SavedGame } from '../saved/saved';
@@ -66,6 +67,7 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
   const { isSaved } = useSaved();
   const toggleSave = useSaveAction();
   const { muted, toggleMute } = useMute();
+  const { speed } = usePlayback();
   const paused = usePlaybackPaused(focused);
   const tracker = useMemo(() => new ViewTracker(), []);
   const [userPaused, setUserPaused] = useState(false);
@@ -99,6 +101,7 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
             active={active}
             paused={!playing}
             muted={muted}
+            rate={speed}
             tracker={tracker}
             onError={() => setFailedId(game.appid)}
           />
