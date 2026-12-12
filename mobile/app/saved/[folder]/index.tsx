@@ -2,16 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import type { CatalogGame } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActionMenu, type MenuSpec } from '../../../src/components/ActionMenu';
 import { PriceLine } from '../../../src/components/GameOverlay';
-import { TextPrompt } from '../../../src/components/TextPrompt';
 import { useCatalog } from '../../../src/data/CatalogDataProvider';
 import { useSaved } from '../../../src/saved/SavedProvider';
 import { INTERESTED } from '../../../src/saved/saved';
 import { useFolderGames } from '../../../src/saved/useFolderGames';
+import { useFolderMenu } from '../../../src/saved/useFolderMenu';
 import { useGameMenu } from '../../../src/saved/useGameMenu';
 import { useCopy } from '../../../src/settings/SettingsProvider';
 
@@ -22,8 +21,6 @@ export default function SavedFolder() {
   const copy = useCopy();
   const saved = useSaved();
   const catalog = useCatalog();
-  const [renaming, setRenaming] = useState(false);
-  const [menu, setMenu] = useState<MenuSpec | null>(null);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const data = catalog.status === 'ready' ? catalog.data : null;
@@ -33,33 +30,13 @@ export default function SavedFolder() {
   const title = folder === 'all' ? copy.allSaved : system ? copy.interestedFolder : meta && !meta.deleted ? meta.name : '';
   const items = useFolderGames(folder);
   const { openGameMenu, menuElement } = useGameMenu(folder);
+  const { open: openFolderMenu, element: folderMenuElement } = useFolderMenu();
   // The folder was deleted (here, or by a sync from another device): leave instead of showing an empty, nameless screen.
   const gone = meta?.deleted === true && !system;
   useEffect(() => {
     if (gone) goBack();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gone]);
-
-  const confirm = (message: string, label: string, action: () => void) =>
-    setMenu({ title, message, actions: [{ label, destructive: true, onPress: action }] });
-
-  const openFolderMenu = () => {
-    if (system) {
-      setMenu({ title, actions: [{ label: copy.emptyFolder, onPress: () => confirm(copy.confirmEmptyFolder, copy.emptyFolder, () => saved.emptyFolder(folder)) }] });
-    } else {
-      setMenu({
-        title,
-        actions: [
-          { label: copy.rename, onPress: () => setRenaming(true) },
-          {
-            label: copy.deleteFolder,
-            destructive: true,
-            onPress: () => confirm(copy.confirmDeleteFolder, copy.deleteFolder, () => saved.deleteFolder(folder)),
-          },
-        ],
-      });
-    }
-  };
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -69,7 +46,7 @@ export default function SavedFolder() {
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         {folder !== 'all' && (
-          <Pressable style={styles.iconButton} onPress={openFolderMenu} accessibilityRole="button" accessibilityLabel={copy.folderMenu} hitSlop={8}>
+          <Pressable style={styles.iconButton} onPress={() => openFolderMenu(folder)} accessibilityRole="button" accessibilityLabel={copy.folderMenu} hitSlop={8}>
             <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
           </Pressable>
         )}
@@ -104,15 +81,8 @@ export default function SavedFolder() {
           }}
         />
       )}
-      <ActionMenu menu={menu} onClose={() => setMenu(null)} />
       {menuElement}
-      <TextPrompt
-        visible={renaming}
-        title={copy.rename}
-        initial={title}
-        onSubmit={(name) => { if (saved.renameFolder(folder, name)) setRenaming(false); }}
-        onCancel={() => setRenaming(false)}
-      />
+      {folderMenuElement}
     </View>
   );
 }

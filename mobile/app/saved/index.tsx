@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextPrompt } from '../../src/components/TextPrompt';
 import { useSaved } from '../../src/saved/SavedProvider';
+import { useFolderMenu } from '../../src/saved/useFolderMenu';
 import { gamesIn, INTERESTED, liveFolders } from '../../src/saved/saved';
 import { useCopy } from '../../src/settings/SettingsProvider';
 
@@ -14,6 +15,7 @@ export default function SavedIndex() {
   const copy = useCopy();
   const { state, createFolder } = useSaved();
   const [creating, setCreating] = useState(false);
+  const { open: openFolderMenu, element: folderMenuElement } = useFolderMenu();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const rows = [
@@ -33,7 +35,7 @@ export default function SavedIndex() {
         {rows.map((r) => {
           const label = `${r.label} (${gamesIn(state, r.id).length})`;
           return (
-            <Pressable key={r.id} style={styles.row} onPress={() => router.push(`/saved/${r.id}`)} accessibilityRole="button" accessibilityLabel={label}>
+            <Pressable key={r.id} style={styles.row} onPress={() => router.push(`/saved/${r.id}`)} onLongPress={() => openFolderMenu(r.id)} accessibilityRole="button" accessibilityLabel={label}>
               <Text style={styles.rowText}>{label}</Text>
               <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
             </Pressable>
@@ -43,6 +45,7 @@ export default function SavedIndex() {
           <Text style={styles.newText}>{`+ ${copy.newFolder}`}</Text>
         </Pressable>
       </ScrollView>
+      {folderMenuElement}
       <TextPrompt
         visible={creating}
         title={copy.newFolder}

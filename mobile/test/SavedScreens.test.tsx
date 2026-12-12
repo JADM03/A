@@ -162,3 +162,33 @@ test('renaming a folder uses the text prompt', async () => {
   await fireEvent.press(screen.getByText(copy.done));
   expect(api.state.folders[zelda].name).toBe('Link');
 });
+
+test('long-pressing an own folder in Saved offers Rename and Delete, and Delete asks to confirm', async () => {
+  const { zelda } = await setup(SavedIndex);
+  await fireEvent(await screen.findByLabelText('Zelda (2)'), 'longPress');
+  expect([copy.rename, copy.deleteFolder].every(shown)).toBe(true);
+  expect(shown(copy.emptyFolder)).toBe(false);
+  await press(copy.deleteFolder);
+  expect(shown(copy.confirmDeleteFolder)).toBe(true);
+  expect(api.state.folders[zelda].deleted).toBe(false);
+  await press(copy.deleteFolder);
+  expect(api.state.folders[zelda].deleted).toBe(true);
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+test('long-pressing Me interesa offers Empty only', async () => {
+  await setup(SavedIndex);
+  await fireEvent(await screen.findByLabelText(`${copy.interestedFolder} (1)`), 'longPress');
+  expect(shown(copy.emptyFolder)).toBe(true);
+  expect(shown(copy.rename) || shown(copy.deleteFolder)).toBe(false);
+  await press(copy.emptyFolder);
+  expect(shown(copy.confirmEmptyFolder)).toBe(true);
+  await press(copy.emptyFolder);
+  expect(api.state.games['10'].folders).not.toContain('interested');
+});
+
+test('long-pressing All saved does nothing', async () => {
+  await setup(SavedIndex);
+  await fireEvent(await screen.findByLabelText(`${copy.allSaved} (3)`), 'longPress');
+  expect([copy.rename, copy.deleteFolder, copy.emptyFolder, copy.cancel].some(shown)).toBe(false);
+});

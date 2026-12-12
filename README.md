@@ -9,6 +9,7 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - **Plan 2 de 5 — Feed, filtros y personalización:** [docs/plans/2026-12-10-feed-filtros-personalizacion.md](docs/plans/2026-12-10-feed-filtros-personalizacion.md)
 - **Plan 3 de 5 — Carrito, usuarios, región, idioma y "Llevar a Steam":** [docs/plans/2026-12-10-carrito-usuarios-region-idioma.md](docs/plans/2026-12-10-carrito-usuarios-region-idioma.md)
 - **Plan 4 de 5 — Gestos, guardados, Discover, búsqueda y "Sin conexión":** [docs/plans/2026-12-10-cambios-tras-plan-3.md](docs/plans/2026-12-10-cambios-tras-plan-3.md) (diseño: [docs/specs/2026-12-10-cambios-tras-plan-3-design.md](docs/specs/2026-12-10-cambios-tras-plan-3-design.md))
+- **Ajustes tras probar el plan 4:** [docs/plans/2026-12-12-ajustes-tras-plan-4.md](docs/plans/2026-12-12-ajustes-tras-plan-4.md) (diseño: [docs/specs/2026-12-12-ajustes-tras-plan-4-design.md](docs/specs/2026-12-12-ajustes-tras-plan-4-design.md))
 - **Configuración de Firebase:** [docs/firebase-setup.md](docs/firebase-setup.md)
 - Planes pendientes: 5 — notificaciones y distribución.
 
@@ -19,6 +20,7 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - [x] Plan 2 — feed, filtros y personalización: app Expo en `mobile/` con feed vertical de tráilers, filtros por categoría, personalización en el dispositivo y ficha ampliada.
 - [x] Plan 3 — carrito, usuarios, región, idioma y "Llevar a Steam": carrito propio sincronizado con cuenta de Firebase, ajustes de región e idioma, y recorrido guiado hacia el carrito de Steam.
 - [x] Plan 4 — gestos, guardados, Discover, búsqueda y "Sin conexión": toque para pausar, botón de silencio, guardados con carpetas, pestañas "Para ti" y "Descubrir", búsqueda con feed por categoría y pantalla sin conexión con reintento automático.
+- [x] Ajustes tras probar el plan 4: Descubrir como feed continuo, visor horizontal de carpeta, ficha para juegos fuera del catálogo y menú de carpeta con pulsación larga.
 
 ## Puesta en marcha
 
@@ -46,8 +48,11 @@ App Expo (React Native + TypeScript) con el feed de tráilers. Descarga el catá
 - **Gestos:** un toque pausa o reanuda el tráiler, un botón aparte activa o quita el sonido y el doble toque añade el juego al carrito.
 - **Pestañas:** "Para ti" (feed personalizado) y "Descubrir".
 - **Búsqueda:** por nombre de juego; también sugiere categorías, y al elegir una se abre un feed aparte de esa categoría sin perder el sitio en "Para ti".
-- **Descubrir:** una cola de 12 juegos fuera de tus gustos, con "Me interesa", "No me interesa" y "Saltar". Deslizar hacia arriba equivale a "No me interesa", y tras "No me interesa" aparece un aviso con "Deshacer" para recuperar ese juego.
+- **Descubrir:** un feed continuo de juegos fuera de tus gustos, con "Me interesa" y "No me interesa" en el lateral. "No me interesa" oculta el juego y avanza al siguiente (no hay deshacer).
 - **Guardados:** el botón "Guardar" del lateral guarda el juego sin comprarlo, en "Todos los guardados" o en carpetas propias (con la carpeta de sistema "Me interesa"). Se ven en la pantalla "Guardados" (🔖 en la cabecera).
+- **Visor de carpeta:** al abrir un juego de una carpeta se pasa de uno a otro deslizando en horizontal, como en Fotos; en iOS se cierra deslizando hacia abajo.
+- **Carpetas:** pulsación larga sobre una carpeta (en la lista de "Guardados") para "Renombrar" o "Borrar"; en "Me interesa", "Vaciar".
+- **Juegos fuera del catálogo:** un juego guardado que ya no está en el catálogo se abre con su imagen y nombre, y un botón "Ver en Steam".
 
 Para ejecutarla (requiere Node.js 22 LTS):
 

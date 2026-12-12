@@ -1,6 +1,6 @@
 # GameFeed — Ajustes tras probar el plan 4 (diseño corto)
 
-**Estado:** APROBADO (2026-12-12)
+**Estado:** IMPLEMENTADO (2026-12-12)
 **Rama:** `app-tweaks`, sale de `app-changes`
 **Parte de:** el plan 4 ([diseño](2026-12-10-cambios-tras-plan-3-design.md)). Este documento sustituye la sección 7.7 (Discover) de ese diseño y amplía las secciones 7.3 y 7.4.
 
