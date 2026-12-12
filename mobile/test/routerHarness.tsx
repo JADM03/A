@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { renderRouter } from 'expo-router/testing-library';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import CategoryScreen from '../app/category/[key]';
@@ -44,7 +45,9 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
                   <ToastProvider>
                     <SaveActionProvider>
                       <SavedProbe />
-                      <Stack screenOptions={{ headerShown: false }} />
+                      <GestureHandlerRootView style={{ flex: 1 }}>
+                        <Stack screenOptions={{ headerShown: false }} />
+                      </GestureHandlerRootView>
                     </SaveActionProvider>
                   </ToastProvider>
                 </MuteProvider>

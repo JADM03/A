@@ -41,15 +41,15 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
   const activeRef = useRef(0);
   const isPristine = useCallback(() => activeRef.current === 0, []);
   const { items: built, loadMore } = useFeed({ data, profile, filter, platform, source, loaded, isPristine });
-  // Games hidden elsewhere leave the list as it is shown, without rebuilding it or losing the position. In
-  // Discover only the games you hide in this session stay behind you; older hidden ones never show.
+  // Games hidden elsewhere leave the list as it is shown, without rebuilding it or losing the position. Only the
+  // games you answer in this session stay behind you; older hidden ones never show.
   const hiddenNow = useRef(new Set<number>());
   const items = useMemo(() => {
     if (profile.hidden.length === 0) return built;
     const hidden = new Set(profile.hidden);
-    if (discover) hiddenNow.current.forEach((id) => hidden.delete(id));
+    hiddenNow.current.forEach((id) => hidden.delete(id));
     return built.filter((g) => !hidden.has(g.appid));
-  }, [built, profile.hidden, discover]);
+  }, [built, profile.hidden]);
   const { muted, toggleMute } = useMute();
   const [tracker] = useState(() => new ViewTracker());
   const paused = usePlaybackPaused(focused);
@@ -126,7 +126,7 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
           onToggleMute={toggleMute}
           onTogglePause={onTogglePause}
           onInfo={onInfo}
-          onNotInterested={discover ? onNotInterested : undefined}
+          onNotInterested={onNotInterested}
           onInterested={discover ? onInterested : undefined}
           isInterested={discover ? isInterested : undefined}
           ref={listRef}

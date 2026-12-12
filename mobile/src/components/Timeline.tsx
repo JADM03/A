@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
+/** Height of the touch area; other gestures keep out of it. */
+export const TIMELINE_HEIGHT = 28;
+
 /** 42 -> '0:42', 90 -> '1:30'. */
 export function formatTime(seconds: number): string {
   const total = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
@@ -78,7 +81,7 @@ export function Timeline({ current, duration, onSeek, onScrubbingChange }: Props
 
 const styles = StyleSheet.create({
   // A tall hit area around a thin bar: easy to grab with a thumb.
-  hit: { width: '100%', height: 28, justifyContent: 'flex-end' },
+  hit: { width: '100%', height: TIMELINE_HEIGHT, justifyContent: 'flex-end' },
   label: { position: 'absolute', alignSelf: 'center', bottom: 14, color: '#fff', fontSize: 13, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3 },
   track: { height: 3, backgroundColor: 'rgba(255,255,255,0.3)' },
   trackActive: { height: 8 },
