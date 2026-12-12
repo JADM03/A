@@ -46,6 +46,7 @@ Para ejecutar la ingesta en local, desde `ingest/`: `npx tsx src/main.ts --data 
 App Expo (React Native + TypeScript) con el feed de tráilers. Descarga el catálogo y los precios de la región desde GitHub Pages y personaliza el feed según lo que ves (el perfil se guarda solo en el dispositivo). La app necesita conexión: sin red muestra una pantalla "Sin conexión" y reintenta sola en cuanto vuelve la red (también hay un botón "Reintentar"). La región y el idioma se leen de la cuenta al iniciar sesión (por defecto los del dispositivo) y se cambian en Ajustes.
 
 - **Gestos:** un toque pausa o reanuda el tráiler, un botón aparte activa o quita el sonido y el doble toque añade el juego al carrito.
+- **Gestos nuevos en el feed:** mantener pulsado el 20 % izquierdo o derecho reproduce a 2x mientras se sostiene; mantener pulsado el centro abre el menú de velocidad (0,5x a 2x, para toda la sesión) con "No me interesa". Una barra de tiempo abajo permite arrastrar para saltar, y un botón abre la pantalla completa. Con dos dedos se amplía el vídeo hasta 3x: se oculta el panel, se mueve con un dedo y el feed no cambia de juego hasta volver a 1x.
 - **Pestañas:** "Para ti" (feed personalizado) y "Descubrir".
 - **Búsqueda:** por nombre de juego; también sugiere categorías, y al elegir una se abre un feed aparte de esa categoría sin perder el sitio en "Para ti".
 - **Descubrir:** un feed continuo de juegos fuera de tus gustos, con "Me interesa" y "No me interesa" en el lateral. "No me interesa" oculta el juego y avanza al siguiente (no hay deshacer).

@@ -7,6 +7,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { createTapDetector } from '../feed/tap';
+import { clampPan, clampScale, easeTo, IDLE_ZOOM, ZOOM_ON, type ZoomState } from '../feed/zoom';
 import type { ViewTracker } from '../feed/viewTracker';
 import { useCopy } from '../settings/SettingsProvider';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
@@ -33,13 +34,15 @@ export interface TrailerItemProps {
   onInterested?(game: CatalogGame): void;
   /** The timeline is being dragged: the list must not scroll. */
   onScrubbingChange?(scrubbing: boolean): void;
+  /** The video is zoomed in (above 1x): the list must not scroll. */
+  onZoomChange?(zoomed: boolean): void;
   /** The game is in the Interested folder (Discover). */
   interested?: boolean;
   tracker: ViewTracker;
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, onScrubbingChange, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const { speed, setSpeed } = usePlayback();
   const source = pickSource(game.trailer, platform);
@@ -104,6 +107,76 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
     })
     // Runs on end, cancel and fail alike: the speed never stays at 2x.
     .onFinalize(() => setHolding(false)), [canHold, detector]);
+  // Pinch zooms the video layer from 1x to 3x and one finger moves it while zoomed. Zoomed hides the panel.
+  const [zoom, setZoomState] = useState<ZoomState>(IDLE_ZOOM);
+  const zoomRef = useRef<ZoomState>(IDLE_ZOOM);
+  const zoomed = zoom.scale > ZOOM_ON;
+  const zoomCb = useRef(onZoomChange);
+  zoomCb.current = onZoomChange;
+  const stopEase = useRef<(() => void) | null>(null);
+  const putZoom = useCallback((next: ZoomState) => {
+    const was = zoomRef.current.scale > ZOOM_ON;
+    zoomRef.current = next;
+    setZoomState(next);
+    if (was !== next.scale > ZOOM_ON) zoomCb.current?.(next.scale > ZOOM_ON);
+  }, []);
+  const resetZoom = useCallback(() => {
+    stopEase.current?.();
+    stopEase.current = null;
+    putZoom(IDLE_ZOOM);
+  }, [putZoom]);
+  // The zoom belongs to the active game: it starts again at 1x for the next one.
+  useEffect(() => { resetZoom(); }, [canHold, game.appid, resetZoom]);
+  // A recycled or removed item must not leave the list locked, nor keep animating.
+  useEffect(() => () => {
+    stopEase.current?.();
+    if (zoomRef.current.scale > ZOOM_ON) zoomCb.current?.(false);
+  }, []);
+  const size = useRef({ width: 0, height });
+  size.current = { width: zoneWidth, height };
+  const pinchBase = useRef(IDLE_ZOOM);
+  const pinch = useMemo(() => Gesture.Pinch()
+    .withTestId('trailer-pinch')
+    .enabled(canHold)
+    .runOnJS(true)
+    .onStart(() => {
+      stopEase.current?.();
+      pinchBase.current = zoomRef.current;
+      heldRef.current = true;
+      detector.cancel();
+    })
+    .onUpdate((e) => {
+      const scale = clampScale(pinchBase.current.scale * e.scale);
+      putZoom({
+        scale,
+        x: clampPan(zoomRef.current.x, scale, size.current.width),
+        y: clampPan(zoomRef.current.y, scale, size.current.height),
+      });
+    })
+    // Letting go close to 1x goes back to it, animated, and brings the panel back.
+    .onFinalize(() => {
+      const z = zoomRef.current;
+      if (z.scale > ZOOM_ON || (z.scale === 1 && z.x === 0 && z.y === 0)) return;
+      stopEase.current = easeTo(zoomRef.current, IDLE_ZOOM, putZoom);
+    }), [canHold, detector, putZoom]);
+  const panStart = useRef(IDLE_ZOOM);
+  const pan = useMemo(() => Gesture.Pan()
+    .withTestId('trailer-pan')
+    .enabled(canHold && zoomed)
+    .maxPointers(1)
+    .runOnJS(true)
+    .onStart(() => { panStart.current = zoomRef.current; heldRef.current = true; detector.cancel(); })
+    .onUpdate((e) => {
+      const { scale } = zoomRef.current;
+      putZoom({
+        scale,
+        x: clampPan(panStart.current.x + e.translationX, scale, size.current.width),
+        y: clampPan(panStart.current.y + e.translationY, scale, size.current.height),
+      });
+    }), [canHold, zoomed, detector, putZoom]);
+  const gestures = useMemo(() => Gesture.Simultaneous(longPress, pinch, pan), [longPress, pinch, pan]);
+  const zoomStyle = { transform: [{ translateX: zoom.x }, { translateY: zoom.y }, { scale: zoom.scale }] };
+
   const onPress = useCallback(() => {
     if (heldRef.current) { heldRef.current = false; return; }
     detector.tap();
@@ -130,41 +203,43 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         transition={0}
       />
       <View style={styles.backdropShade} />
-      {mounted && !failed ? (
-        <TrailerPlayer
-          key={source}
-          appid={game.appid}
-          source={source}
-          thumbnail={game.trailer.thumbnail}
-          active={active}
-          paused={paused}
-          muted={muted}
-          rate={holding ? HOLD_SPEED : speed}
-          ref={playerRef}
-          onProgress={(current, duration) => setProgress((p) => (p.current === current && p.duration === duration ? p : { current, duration }))}
-          tracker={tracker}
-          onError={() => setFailedId(game.appid)}
-        />
-      ) : (
-        <Image
-          testID="thumbnail"
-          source={{ uri: game.trailer.thumbnail }}
-          recyclingKey={game.trailer.thumbnail}
-          style={StyleSheet.absoluteFill}
-          contentFit="contain"
-          transition={0}
-        />
-      )}
+      <View testID="zoom-layer" style={[StyleSheet.absoluteFill, zoomStyle]}>
+        {mounted && !failed ? (
+          <TrailerPlayer
+            key={source}
+            appid={game.appid}
+            source={source}
+            thumbnail={game.trailer.thumbnail}
+            active={active}
+            paused={paused}
+            muted={muted}
+            rate={holding ? HOLD_SPEED : speed}
+            ref={playerRef}
+            onProgress={(current, duration) => setProgress((p) => (p.current === current && p.duration === duration ? p : { current, duration }))}
+            tracker={tracker}
+            onError={() => setFailedId(game.appid)}
+          />
+        ) : (
+          <Image
+            testID="thumbnail"
+            source={{ uri: game.trailer.thumbnail }}
+            recyclingKey={game.trailer.thumbnail}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            transition={0}
+          />
+        )}
+      </View>
       {mounted && failed && (
         <View style={styles.unavailable}>
           <Text style={styles.unavailableText}>{copy.trailerUnavailable}</Text>
         </View>
       )}
       {/* Stops above the timeline, which owns the touches in its own band. */}
-      <GestureDetector gesture={longPress}>
+      <GestureDetector gesture={gestures}>
         <View testID="long-press-zone" style={styles.longPressZone} onLayout={(e) => setZoneWidth(e.nativeEvent.layout.width)} />
       </GestureDetector>
-      <GameOverlay
+      {!zoomed && <GameOverlay
         game={game}
         price={prices.prices[String(game.appid)]}
         currency={prices.currency}
@@ -173,8 +248,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         onInfo={() => onInfo(game.appid)}
         onFullScreen={mounted && !failed ? () => { void playerRef.current?.enterFullscreen(); } : undefined}
         answers={onNotInterested && onInterested ? { interested, onNotInterested: () => onNotInterested(game), onInterested: () => onInterested(game) } : undefined}
-      />
-      {active && mounted && !failed && (
+      />}
+      {active && mounted && !failed && !zoomed && (
         <View style={styles.timeline}>
           <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={onScrub} />
         </View>

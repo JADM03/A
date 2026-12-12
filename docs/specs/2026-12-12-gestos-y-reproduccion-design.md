@@ -1,6 +1,6 @@
 # GameFeed — Paquete 1: gestos y reproducción (diseño corto)
 
-**Estado:** APROBADO (2026-12-12)
+**Estado:** IMPLEMENTADO (2026-12-12)
 **Rama:** `app-playback`, sale de `app-tweaks`.
 **Contexto:** el autor propuso 11 ideas nuevas tras probar los ajustes del plan 4. Se agruparon en tres paquetes y este es el primero:
 - **Paquete 1 (este):** gestos y reproducción.
