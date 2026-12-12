@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithSettings as render } from './helpers';
 import * as expoVideo from 'expo-video';
+import * as overlayModule from '../src/components/GameOverlay';
 import { TrailerItem } from '../src/components/TrailerItem';
 import { en as copy } from '../src/i18n/strings';
 import { ViewTracker } from '../src/feed/viewTracker';
@@ -230,6 +231,19 @@ describe('timeline and full screen', () => {
     await fireEvent(bar, 'responderRelease', touch(100));
     expect(player.currentTime).toBe(50);
     expect(onScrubbingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test('progress updates re-render the bar only, not the overlay', async () => {
+    const overlay = jest.spyOn(overlayModule, 'GameOverlay');
+    await render(<TrailerItem {...props} mounted active />);
+    const [player] = players;
+    player.duration = 100;
+    await act(async () => player.emit('timeUpdate', { currentTime: 1 }));
+    const before = overlay.mock.calls.length;
+    for (const t of [2, 3, 4, 5]) await act(async () => player.emit('timeUpdate', { currentTime: t }));
+    expect(screen.getByTestId('timeline-fill').props.style).toEqual(expect.objectContaining({ width: '5%' }));
+    expect(overlay.mock.calls.length).toBe(before);
+    overlay.mockRestore();
   });
 
   test('an inactive item shows no timeline', async () => {

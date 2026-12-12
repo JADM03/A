@@ -19,7 +19,8 @@ import { useSaveAction } from './FolderSheet';
 import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
 import { FullScreenButton } from './FullScreenButton';
-import { Timeline, TIMELINE_HEIGHT } from './Timeline';
+import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
+import { TIMELINE_HEIGHT } from './Timeline';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
@@ -78,7 +79,8 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
   const [userPaused, setUserPaused] = useState(false);
   const [failedId, setFailedId] = useState<number | null>(null);
   const playerRef = useRef<TrailerPlayerHandle>(null);
-  const [progress, setProgress] = useState({ current: 0, duration: 0 });
+  const progressRef = useRef<ProgressTimelineHandle>(null);
+  const onProgress = useCallback((current: number, duration: number) => progressRef.current?.report(current, duration), []);
   const [scrubbing, setScrubbing] = useState(false);
   const scrubCb = useRef(onScrubbingChange);
   scrubCb.current = onScrubbingChange;
@@ -114,7 +116,7 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
             muted={muted}
             rate={speed}
             ref={playerRef}
-            onProgress={(current, duration) => setProgress((p) => (p.current === current && p.duration === duration ? p : { current, duration }))}
+            onProgress={onProgress}
             tracker={tracker}
             onError={() => setFailedId(game.appid)}
           />
@@ -123,7 +125,7 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
         )}
         {!failed && (
           <View style={styles.timeline}>
-            <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={onScrub} />
+            <ProgressTimeline ref={progressRef} playerRef={playerRef} onScrubbingChange={onScrub} />
           </View>
         )}
         {!failed && <FullScreenButton style={styles.fullScreenButton} size={20} onPress={() => { void playerRef.current?.enterFullscreen(); }} />}

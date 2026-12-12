@@ -12,12 +12,14 @@ import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { createTapDetector } from '../feed/tap';
 import { clampPan, clampScale, SNAP_MS, ZOOM_ON } from '../feed/zoom';
 import type { ViewTracker } from '../feed/viewTracker';
-import { useCopy } from '../settings/SettingsProvider';
+import { formatSpeed } from '../format';
+import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { CartBurst } from './CartBurst';
 import { GameOverlay } from './GameOverlay';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
-import { Timeline, TIMELINE_HEIGHT } from './Timeline';
+import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
+import { TIMELINE_HEIGHT } from './Timeline';
 import { TOP_BAR_HEIGHT } from './TopBar';
 
 export interface TrailerItemProps {
@@ -48,6 +50,7 @@ export interface TrailerItemProps {
 
 function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
+  const { language } = useSettings().settings;
   const insets = useSafeAreaInsets();
   const { speed, setSpeed } = usePlayback();
   const source = pickSource(game.trailer, platform);
@@ -63,12 +66,13 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   }, [active, failed, tracker, game.appid]);
 
   const playerRef = useRef<TrailerPlayerHandle>(null);
-  const [progress, setProgress] = useState({ current: 0, duration: 0 });
+  const progressRef = useRef<ProgressTimelineHandle>(null);
   // Progress belongs to the active trailer: a new game starts from an empty bar.
   useEffect(() => {
     if (active) return;
-    setProgress({ current: 0, duration: 0 });
+    progressRef.current?.reset();
   }, [active, game.appid]);
+  const onProgress = useCallback((current: number, duration: number) => progressRef.current?.report(current, duration), []);
   const scrubbingRef = useRef(onScrubbingChange);
   scrubbingRef.current = onScrubbingChange;
   const onScrub = useCallback((scrubbing: boolean) => scrubbingRef.current?.(scrubbing), []);
@@ -204,10 +208,10 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   const menu = useMemo<MenuSpec | null>(() => menuOpen ? {
     title: copy.speed,
     actions: [
-      ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : `${s}x`, checked: s === speed, onPress: () => setSpeed(s) })),
+      ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s) })),
       ...(onNotInterested ? [{ label: copy.notInterested, destructive: true, onPress: () => onNotInterested(game) }] : []),
     ],
-  } : null, [menuOpen, copy, speed, setSpeed, onNotInterested, game]);
+  } : null, [menuOpen, copy, language, speed, setSpeed, onNotInterested, game]);
 
   return (
     <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onPress}>
@@ -234,7 +238,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
             muted={muted}
             rate={holding ? HOLD_SPEED : speed}
             ref={playerRef}
-            onProgress={(current, duration) => setProgress((p) => (p.current === current && p.duration === duration ? p : { current, duration }))}
+            onProgress={onProgress}
             tracker={tracker}
             onError={() => setFailedId(game.appid)}
           />
@@ -268,9 +272,9 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         onFullScreen={mounted && !failed ? () => { void playerRef.current?.enterFullscreen(); } : undefined}
         answers={onNotInterested && onInterested ? { interested, onNotInterested: () => onNotInterested(game), onInterested: () => onInterested(game) } : undefined}
       />}
-      {active && mounted && !failed && !zoomed && (
+      {active && mounted && !failed && (
         <View testID="timeline-bar" style={[styles.timeline, { bottom: insets.bottom }]}>
-          <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={onScrub} />
+          <ProgressTimeline ref={progressRef} playerRef={playerRef} hidden={zoomed} onScrubbingChange={onScrub} />
         </View>
       )}
       {userPaused && active && (

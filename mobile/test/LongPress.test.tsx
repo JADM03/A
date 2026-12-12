@@ -116,6 +116,20 @@ describe('holding the screen', () => {
     expect(screen.getByRole('button', { name: '1.5x' }).props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
   });
 
+  test('the speed labels follow the app language', async () => {
+    const { SettingsProvider } = require('../src/settings/SettingsProvider') as typeof import('../src/settings/SettingsProvider');
+    const { memoryStore } = require('./helpers') as typeof import('./helpers');
+    const { es } = require('../src/i18n/strings') as typeof import('../src/i18n/strings');
+    await render(
+      <SettingsProvider initial={{ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: true }} store={memoryStore()}>
+        <PlaybackProvider><TrailerItem {...props} /></PlaybackProvider>
+      </SettingsProvider>,
+    );
+    await fireEvent(screen.getByTestId('long-press-zone'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: WIDTH, height: 772 } } });
+    await press(200);
+    for (const label of ['0,5x', es.normalSpeed, '1,25x', '1,5x', '2x']) expect(await screen.findByRole('button', { name: label })).toBeTruthy();
+  });
+
   test('choosing a speed changes it for every trailer', async () => {
     await render(
       <PlaybackProvider>
