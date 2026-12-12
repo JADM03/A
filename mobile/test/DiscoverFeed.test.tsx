@@ -215,3 +215,20 @@ test('a game hidden before this session never shows in Discover, even when it wa
   await openDiscover(10, memoryStore({ 'profile:v1': JSON.stringify(stored) }));
   expect(names()).not.toContain('Game 2');
 });
+
+test('Discover is not mounted until its tab is first shown, and stays mounted afterwards', async () => {
+  const games = makeGames(10);
+  const routes = { '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesFor(games) };
+  await render(
+    <CatalogDataProvider region="us" deps={{ fetchFn: fakeFetch(routes), store: memoryStore() }}>
+      <ProfileProvider store={memoryStore()}><MuteProvider><Index /></MuteProvider></ProfileProvider>
+    </CatalogDataProvider>,
+  );
+  const lists = () => screen.queryAllByTestId('feed-list', { includeHiddenElements: true }).length;
+  await screen.findByTestId('feed-list');
+  expect(lists()).toBe(1);
+  await fireEvent.press(screen.getByRole('button', { name: copy.tabs.discover }));
+  expect(lists()).toBe(2);
+  await fireEvent.press(screen.getByRole('button', { name: copy.tabs.forYou }));
+  expect(lists()).toBe(2);
+});

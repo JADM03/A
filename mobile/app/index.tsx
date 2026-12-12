@@ -27,6 +27,9 @@ function Home({ data }: { data: CatalogData }) {
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const screenFocused = useIsFocused();
   const [tab, setTab] = useState<Tab>('forYou');
+  // Discover is mounted the first time its tab is shown (so it does not load trailers at startup) and kept after that.
+  const [discoverShown, setDiscoverShown] = useState(false);
+  if (tab === 'discover' && !discoverShown) setDiscoverShown(true);
 
   // Both feeds stay mounted so each keeps its position; the hidden one is paused and does not take touches.
   return (
@@ -35,7 +38,7 @@ function Home({ data }: { data: CatalogData }) {
         <FeedView data={data} filter={filter} focused={screenFocused && tab === 'forYou'} emptyMessage={emptyMessage(copy, data, filter, platform)} />
       </View>
       <View style={[StyleSheet.absoluteFill, tab !== 'discover' && styles.hidden]} pointerEvents={tab === 'discover' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'discover'} importantForAccessibility={tab === 'discover' ? 'auto' : 'no-hide-descendants'}>
-        <FeedView source="discover" data={data} filter={filter} focused={screenFocused && tab === 'discover'} emptyMessage={copy.nothingToDiscover} />
+        {discoverShown && <FeedView source="discover" data={data} filter={filter} focused={screenFocused && tab === 'discover'} emptyMessage={copy.nothingToDiscover} />}
       </View>
       <TopBar tab={tab} onTab={setTab} />
     </View>
