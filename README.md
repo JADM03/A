@@ -13,7 +13,7 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - **Configuración de Firebase:** [docs/firebase-setup.md](docs/firebase-setup.md)
 - Planes pendientes: 5 — notificaciones y distribución.
 
-## Estado (2026-12-11)
+## Estado (2026-12-12)
 
 - [x] Diseño definido y aprobado.
 - [x] Plan 1 — ingesta de Steam: implementada, en `main` y publicando datos cada 6 horas en GitHub Pages.

@@ -152,6 +152,8 @@ interface SavedState { games: Record<string, SavedGame>; folders: Record<string,
 - Clave desconocida o sin juegos: mensaje vacío con «←».
 
 ### 7.7 Discover
+> Sustituido por docs/specs/2026-12-12-ajustes-tras-plan-4-design.md (sección 5.4): Discover es ahora un feed continuo y «No me interesa» ya no tiene «Deshacer».
+> Nota: el deshacer de «No me interesa» descrito aquí fue sustituido por docs/specs/2026-12-12-ajustes-tras-plan-4-design.md (sección 5.4).
 
 - **Cola:** 12 juegos. Los candidatos son los aptos para la región y la plataforma, ni vistos (`profile.seen`) ni ocultados (`profile.hidden`), ni ya en la cola actual. Se ordenan por puntuación de gustos ascendente (`scoreGame`) y se toman los de puntuación ≤ 0. Si no llegan a 12, se completa con los siguientes de menor puntuación. Para no dar siempre el mismo orden, los empates se barajan. Si no queda ningún candidato, se muestra «No quedan juegos por descubrir ahora mismo».
 - **Formato:** un tráiler vertical a pantalla completa, de uno en uno. Toque = pausa, doble toque = carrito y botón "Guardar" en el lateral, igual que en el feed. Arriba, «3 / 12».
