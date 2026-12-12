@@ -123,19 +123,28 @@ describe('pinch zoom', () => {
     await expectLayer({ scale: 1, translateX: 0, translateY: 0 });
   });
 
-  test('one finger moves the zoomed video, limited to its edges', async () => {
-    await mount();
+  test('one finger moves the zoomed video, limited to the edges of the picture (not the letterbox)', async () => {
+    // 400 x 300 item: the 16:9 video is 400 x 225 inside it.
+    await mount({ height: 300 });
     await pinch(2);
     const pan = panController();
     await act(async () => { pan.begin(); pan.activate(); pan.update({ translationX: 50, translationY: -30 }); });
     await expectLayer({ scale: 2, translateX: 50, translateY: -30 });
-    // At 2x the video overflows by half its size on each side: 200 x 400 here (400 x 800 item).
+    // At 2x the video is 800 x 450: it overflows the box by 200 on each side horizontally and 75 vertically.
     await act(async () => { pan.update({ translationX: 999, translationY: -999 }); });
-    await expectLayer({ scale: 2, translateX: 200, translateY: -400 });
+    await expectLayer({ scale: 2, translateX: 200, translateY: -75 });
     await act(async () => pan.end());
     // Zooming out re-clamps the offset to the smaller overflow.
     await pinch(0.75);
-    await expectLayer({ scale: 1.5, translateX: 100, translateY: -200 });
+    await expectLayer({ scale: 1.5, translateX: 100, translateY: -18.75 });
+  });
+
+  test('a letterboxed trailer cannot be panned off screen vertically at 3x', async () => {
+    await mount(); // 400 x 800: the video is 400 x 225, 675 tall at 3x, still shorter than the box
+    await pinch(3);
+    const pan = panController();
+    await act(async () => { pan.begin(); pan.activate(); pan.update({ translationX: 999, translationY: 999 }); });
+    await expectLayer({ scale: 3, translateX: 400, translateY: 0 });
   });
 
   test('the pan does nothing while not zoomed', async () => {

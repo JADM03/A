@@ -159,8 +159,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
       'worklet';
       const next = clampScale(baseScale.value * e.scale);
       scale.value = next;
-      panX.value = clampPan(panX.value, next, boxW.value);
-      panY.value = clampPan(panY.value, next, boxH.value);
+      panX.value = clampPan(panX.value, next, 'x', boxW.value, boxH.value);
+      panY.value = clampPan(panY.value, next, 'y', boxW.value, boxH.value);
       if (next > ZOOM_ON && !zoomedSv.value) {
         zoomedSv.value = true;
         scheduleOnRN(setZoom, true);
@@ -188,8 +188,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
     })
     .onUpdate((e) => {
       'worklet';
-      panX.value = clampPan(startX.value + e.translationX, scale.value, boxW.value);
-      panY.value = clampPan(startY.value + e.translationY, scale.value, boxH.value);
+      panX.value = clampPan(startX.value + e.translationX, scale.value, 'x', boxW.value, boxH.value);
+      panY.value = clampPan(startY.value + e.translationY, scale.value, 'y', boxW.value, boxH.value);
     }), [canHold, zoomed, scale, panX, panY, startX, startY, boxW, boxH, zoomTouched]);
   const gestures = useMemo(() => Gesture.Simultaneous(longPress, pinch, pan), [longPress, pinch, pan]);
   const zoomStyle = useAnimatedStyle(() => ({

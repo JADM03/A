@@ -8,10 +8,20 @@ export function clampScale(scale: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale));
 }
 
-/** Offset limit along one axis: the zoomed video may move until its edge meets the screen edge. */
-export function clampPan(offset: number, scale: number, size: number): number {
+/** Trailers are 16:9 and shown whole (letterboxed) in their box. */
+export const VIDEO_ASPECT = 16 / 9;
+
+/**
+ * Offset limit along one axis: the zoomed video (not its letterbox bars) may move until its edge meets the
+ * edge of the box. `axis` picks the horizontal or vertical limit of a `boxW` x `boxH` box.
+ */
+export function clampPan(offset: number, scale: number, axis: 'x' | 'y', boxW: number, boxH: number): number {
   'worklet';
-  const limit = ((scale - 1) * size) / 2;
+  const contentW = Math.min(boxW, boxH * VIDEO_ASPECT);
+  const contentH = contentW / VIDEO_ASPECT;
+  const content = axis === 'x' ? contentW : contentH;
+  const box = axis === 'x' ? boxW : boxH;
+  const limit = Math.max(0, (scale * content - box) / 2);
   return Math.min(limit, Math.max(-limit, offset));
 }
 
