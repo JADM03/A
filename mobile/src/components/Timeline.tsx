@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
 /** 42 -> '0:42', 90 -> '1:30'. */
@@ -28,6 +28,9 @@ export function Timeline({ current, duration, onSeek, onScrubbingChange }: Props
   const [scrub, setScrub] = useState<number | null>(null);
   const live = useRef({ scrub: null as number | null, width, duration, onSeek, onScrubbingChange });
   live.current = { ...live.current, width, duration, onSeek, onScrubbingChange };
+
+  // Unmounting mid-drag (e.g. the trailer failed) must not leave the parent's list locked.
+  useEffect(() => () => { if (live.current.scrub !== null) live.current.onScrubbingChange?.(false); }, []);
 
   const fractionAt = (e: GestureResponderEvent) => {
     const w = live.current.width;

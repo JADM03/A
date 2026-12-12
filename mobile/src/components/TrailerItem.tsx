@@ -62,8 +62,6 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   const scrubbingRef = useRef(onScrubbingChange);
   scrubbingRef.current = onScrubbingChange;
   const onScrub = useCallback((scrubbing: boolean) => scrubbingRef.current?.(scrubbing), []);
-  // An item that disappears mid-drag must not leave the list locked.
-  useEffect(() => () => scrubbingRef.current?.(false), []);
 
   const [burst, setBurst] = useState(0);
   // The detector always calls the latest handlers, so it only has to be recreated per game.

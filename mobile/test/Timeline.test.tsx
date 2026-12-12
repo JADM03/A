@@ -58,3 +58,18 @@ test('the timeline does nothing when the duration is unknown', async () => {
   expect(onScrubbingChange).not.toHaveBeenCalled();
   expect(screen.getByTestId('timeline-fill').props.style).toEqual(expect.objectContaining({ width: '0%' }));
 });
+
+test('unmounting mid-drag releases the scrub lock', async () => {
+  const { bar, onSeek, onScrubbingChange } = await renderBar({ duration: 60 });
+  await fireEvent(bar, 'responderGrant', touch(50));
+  expect(onScrubbingChange).toHaveBeenLastCalledWith(true);
+  await screen.unmount();
+  expect(onScrubbingChange).toHaveBeenLastCalledWith(false);
+  expect(onSeek).not.toHaveBeenCalled();
+});
+
+test('unmounting when not scrubbing sends nothing', async () => {
+  const { onScrubbingChange } = await renderBar({ duration: 60 });
+  await screen.unmount();
+  expect(onScrubbingChange).not.toHaveBeenCalled();
+});

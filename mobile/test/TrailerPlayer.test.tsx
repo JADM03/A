@@ -21,7 +21,8 @@ test('leaving full screen keeps the trailer at the same second and keeps a user 
   // The user paused at second 12; native full screen exit resets the player and may restart it.
   await render(<TrailerPlayer {...base} rate={1} paused />);
   const [player] = players;
-  await act(async () => player.emit('timeUpdate', { currentTime: 12 }));
+  player.currentTime = 12;
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenEnter');
   player.currentTime = 0;
   player.playing = true;
   await fireEvent(screen.getByTestId('video-view'), 'fullscreenExit');
@@ -32,7 +33,8 @@ test('leaving full screen keeps the trailer at the same second and keeps a user 
 test('leaving full screen resumes a trailer that was playing', async () => {
   await render(<TrailerPlayer {...base} rate={1} />);
   const [player] = players;
-  await act(async () => player.emit('timeUpdate', { currentTime: 7 }));
+  player.currentTime = 7;
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenEnter');
   player.currentTime = 0;
   player.playing = false;
   await fireEvent(screen.getByTestId('video-view'), 'fullscreenExit');
@@ -57,4 +59,14 @@ test('progress is reported while active, seek moves the player and reports it, a
   await view.rerender(<TrailerPlayer {...base} rate={1} ref={ref} active={false} onProgress={onProgress} />);
   await act(async () => player.emit('timeUpdate', { currentTime: 30 }));
   expect(onProgress).not.toHaveBeenCalled();
+});
+
+test('leaving full screen after real progress does not rewind the trailer', async () => {
+  await render(<TrailerPlayer {...base} rate={1} />);
+  const [player] = players;
+  player.currentTime = 12;
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenEnter');
+  player.currentTime = 40; // watched or scrubbed while JS events were not delivered
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenExit');
+  expect(player.currentTime).toBe(40);
 });

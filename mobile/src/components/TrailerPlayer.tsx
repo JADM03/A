@@ -43,8 +43,8 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
   const live = useRef({ active, paused, tracker, onError, onProgress });
   live.current = { active, paused, tracker, onError, onProgress };
   const videoRef = useRef<VideoView>(null);
-  // Last second seen, to put the trailer back where it was when native full screen hands it back reset.
-  const lastTime = useRef(0);
+  // Second at which full screen was entered: native exit can hand the player back reset to the start.
+  const enteredAt = useRef(0);
   const report = (current: number = player.currentTime) => {
     if (live.current.active) live.current.onProgress?.(current, player.duration);
   };
@@ -56,14 +56,15 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
       if (!(player.duration > 0)) return;
       const to = Math.min(Math.max(seconds, 0), player.duration);
       player.currentTime = to;
-      lastTime.current = to;
       reportRef.current(to);
     },
     enterFullscreen: async () => { await videoRef.current?.enterFullscreen(); },
   }), [player]);
 
+  const onFullscreenEnter = () => { enteredAt.current = player.currentTime; };
+  // Only a reset (back near 0 while we entered later) is undone; real progress made in full screen is kept.
   const onFullscreenExit = () => {
-    if (Math.abs(player.currentTime - lastTime.current) > 0.5) player.currentTime = lastTime.current;
+    if (player.currentTime < 1 && enteredAt.current > 1) player.currentTime = enteredAt.current;
     if (live.current.active && !live.current.paused) player.play();
     else player.pause();
   };
@@ -76,7 +77,6 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
   useEffect(() => {
     const subs = [
       player.addListener('timeUpdate', ({ currentTime }) => {
-        lastTime.current = currentTime;
         reportRef.current(currentTime);
         if (measuringRef.current() && player.duration > 0) live.current.tracker.progress(currentTime / player.duration);
       }),
@@ -100,7 +100,7 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
     if (active && !paused) player.play();
     else player.pause();
     // Coming back to a trailer starts it over, like the rest of the feed.
-    if (wasActive.current && !active) { player.currentTime = 0; lastTime.current = 0; }
+    if (wasActive.current && !active) player.currentTime = 0;
     wasActive.current = active;
     if (active) reportRef.current();
   }, [player, active, paused]);
@@ -144,6 +144,7 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
         player={player}
         nativeControls={false}
         fullscreenOptions={FULLSCREEN_OPTIONS}
+        onFullscreenEnter={onFullscreenEnter}
         onFullscreenExit={onFullscreenExit}
         contentFit="contain"
         onFirstFrameRender={onFirstFrameRender}
