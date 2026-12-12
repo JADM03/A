@@ -6,6 +6,7 @@ import { applySignal, emptyProfile, hide as hideIn, markSeen as markSeenIn, reve
 import { loadProfile, saveProfile } from './profileStore';
 
 const SAVE_DEBOUNCE_MS = 1000;
+const LEGACY_DISCOVER_KEY = 'discover:v1';
 
 interface ProfileContextValue {
   profile: Profile;
@@ -31,6 +32,8 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
 
   useEffect(() => {
     let cancelled = false;
+    // Key of the retired discovery queue.
+    storeRef.current.removeItem(LEGACY_DISCOVER_KEY).catch(() => {});
     loadProfile(storeRef.current)
       .catch(() => emptyProfile())
       .then((loaded) => {

@@ -75,8 +75,9 @@ test('watching here changes the profile while the For you list and its position 
 
   await act(async () => { router.push('/category/genre:RPG'); });
   const lists = await screen.findAllByTestId('feed-list', all);
-  expect(lists).toHaveLength(2);
-  const category = lists[1];
+  // For you, Discover and the category.
+  expect(lists).toHaveLength(3);
+  const category = lists[2];
   await fireEvent(category, 'layout', layout);
   await fireEvent(within(category).getByTestId('feed-pager', all), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 800 } } });
   expect(names(within(category)).every((n) => /^Game 5\d{3}$/.test(n))).toBe(true);

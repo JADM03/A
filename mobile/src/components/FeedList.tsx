@@ -1,7 +1,7 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useCart } from '../cart/CartProvider';
 import type { Platform } from '../feed/eligibility';
@@ -23,8 +23,17 @@ interface Props {
   onToggleMute(): void;
   onTogglePause(): void;
   onInfo(appid: number): void;
+  /** Discover: the side answer buttons. `isInterested` must change when the answer does. */
+  onNotInterested?(game: CatalogGame): void;
+  onInterested?(game: CatalogGame): void;
+  isInterested?(appid: number): boolean;
   /** A new key scrolls the list back to the top (used when the filter replaces the items). */
   listKey: string;
+}
+
+export interface FeedListHandle {
+  /** Animated scroll to an item; it becomes the active one right away. */
+  scrollToIndex(index: number): void;
 }
 
 const WEB_SETTLE_MS = 150;
@@ -34,7 +43,7 @@ const STALE_SCROLL_MS = 300;
 const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
-export function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, listKey }: Props) {
+export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, listKey }, ref) {
   const { add } = useCart();
   const [height, setHeight] = useState(0);
   const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
@@ -80,6 +89,17 @@ export function FeedList({ items, prices, platform, active, muted, paused, userP
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [listKey]);
 
+  // Programmatic advance (Discover answers): the target is activated without waiting for a scroll
+  // end event, which animated scrolls do not report on every platform.
+  const activateRef = useRef(activate);
+  activateRef.current = activate;
+  useImperativeHandle(ref, () => ({
+    scrollToIndex(index: number) {
+      listRef.current?.scrollToIndex({ index, animated: true });
+      activateRef.current(index);
+    },
+  }), []);
+
   // Each URL is prefetched once; covers of a new list or batch are then ready before their cells.
   const prefetched = useRef(new Set<string>());
   useEffect(() => {
@@ -117,10 +137,13 @@ export function FeedList({ items, prices, platform, active, muted, paused, userP
       onTogglePause={onTogglePause}
       onAddToCart={onAddToCart}
       onInfo={onInfo}
+      onNotInterested={onNotInterested}
+      onInterested={onInterested}
+      interested={isInterested?.(item.appid)}
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, userPaused, onAddToCart, onToggleMute, onTogglePause, onInfo, tracker, platform]);
+  ), [prices, height, active, muted, paused, userPaused, onAddToCart, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, tracker, platform]);
 
   return (
     <View style={styles.container} onLayout={onLayout} testID="feed-list">
@@ -144,7 +167,7 @@ export function FeedList({ items, prices, platform, active, muted, paused, userP
       )}
     </View>
   );
-}
+});
 
 // A long session can recycle games into later batches, so the position is part of the key.
 const keyFor = (item: CatalogGame, index: number) => `${item.appid}:${index}`;

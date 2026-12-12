@@ -1,7 +1,6 @@
 import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Platform as RNPlatform, StyleSheet, View } from 'react-native';
-import { DiscoverView } from '../src/components/DiscoverView';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedView } from '../src/components/FeedView';
 import { TopBar, type Tab } from '../src/components/TopBar';
@@ -36,7 +35,7 @@ function Home({ data }: { data: CatalogData }) {
         <FeedView data={data} filter={filter} focused={screenFocused && tab === 'forYou'} emptyMessage={emptyMessage(copy, data, filter, platform)} />
       </View>
       <View style={[StyleSheet.absoluteFill, tab !== 'discover' && styles.hidden]} pointerEvents={tab === 'discover' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'discover'} importantForAccessibility={tab === 'discover' ? 'auto' : 'no-hide-descendants'}>
-        <DiscoverView data={data} focused={screenFocused && tab === 'discover'} />
+        <FeedView source="discover" data={data} filter={filter} focused={screenFocused && tab === 'discover'} emptyMessage={copy.nothingToDiscover} />
       </View>
       <TopBar tab={tab} onTab={setTab} />
     </View>

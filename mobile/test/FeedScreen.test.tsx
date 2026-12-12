@@ -169,8 +169,7 @@ describe('tabs', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.tabs.discover }));
     expect(players.slice(0, feedPlayerCount).every((p) => !p.playing)).toBe(true);
     await act(async () => {});
-    await fireEvent(screen.getByTestId('discover-view'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
-    expect(screen.getByText(copy.queueProgress(1, 12))).toBeTruthy();
+    await fireEvent(screen.getAllByTestId('feed-list')[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
     expect(players.slice(feedPlayerCount).some((p) => p.playing)).toBe(true);
     await fireEvent.press(screen.getByRole('button', { name: copy.tabs.forYou }));
     expect(players[1].playing).toBe(true);

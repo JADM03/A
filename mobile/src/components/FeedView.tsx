@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform as RNPlatform, StyleSheet, View } from 'react-native';
+import type { CatalogGame } from '@shared/catalog';
 import type { CatalogData } from '../data/catalogClient';
 import { FEED_CONFIG } from '../feed/config';
 import type { Platform } from '../feed/eligibility';
@@ -8,11 +9,15 @@ import { filterKey, type FeedFilter } from '../feed/filters';
 import { useMute } from '../feed/MuteProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
-import { useFeed } from '../feed/useFeed';
+import { useFeed, type FeedSource } from '../feed/useFeed';
+import { useSaved } from '../saved/SavedProvider';
+import { INTERESTED } from '../saved/saved';
+import { useToast } from './Toast';
+import { useCopy } from '../settings/SettingsProvider';
 import { useViewSession } from '../feed/useViewSession';
 import { ViewTracker } from '../feed/viewTracker';
 import { EmptyState } from './EmptyState';
-import { FeedList } from './FeedList';
+import { FeedList, type FeedListHandle } from './FeedList';
 
 interface Props {
   data: CatalogData;
@@ -20,20 +25,27 @@ interface Props {
   /** False while another screen covers this one: playback and dwell time pause. */
   focused: boolean;
   emptyMessage: string;
+  /** 'discover' ranks the least liked games, adds answer buttons and keeps hidden games in the list. */
+  source?: FeedSource;
 }
 
 /** The vertical trailer feed for one filter: ranking, view tracking, mute, tap-to-pause. */
-export function FeedView({ data, filter, focused, emptyMessage }: Props) {
+export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' }: Props) {
+  const discover = source === 'discover';
+  const copy = useCopy();
+  const toast = useToast();
+  const { state: savedState, saveInterested } = useSaved();
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const router = useRouter();
-  const { profile, record, markSeen } = useProfile();
-  const { items: built, loadMore } = useFeed({ data, profile, filter, platform });
-  // A game hidden elsewhere (Discover) leaves the list as it is shown, without rebuilding it or losing the position.
+  const { profile, record, markSeen, hide } = useProfile();
+  const { items: built, loadMore } = useFeed({ data, profile, filter, platform, source });
+  // A game hidden elsewhere (Discover) leaves the list as it is shown, without rebuilding it or losing the
+  // position. Discover itself keeps what you hide behind you.
   const items = useMemo(() => {
-    if (profile.hidden.length === 0) return built;
+    if (discover || profile.hidden.length === 0) return built;
     const hidden = new Set(profile.hidden);
     return built.filter((g) => !hidden.has(g.appid));
-  }, [built, profile.hidden]);
+  }, [built, profile.hidden, discover]);
   const { muted, toggleMute } = useMute();
   const [tracker] = useState(() => new ViewTracker());
   const paused = usePlaybackPaused(focused);
@@ -47,10 +59,48 @@ export function FeedView({ data, filter, focused, emptyMessage }: Props) {
   }, [changeActive]);
   const onTogglePause = useCallback(() => setUserPaused((p) => !p), []);
 
-  const hasItems = items.length > 0;
+  // Discover: the list ran out while the last game was being answered.
+  const [exhausted, setExhausted] = useState(false);
+  const hasItems = items.length > 0 && !exhausted;
   useEffect(() => {
     if (hasItems && active >= items.length - FEED_CONFIG.loadMoreThreshold) loadMore();
   }, [active, hasItems, items.length, loadMore]);
+
+  const listRef = useRef<FeedListHandle>(null);
+  // Index to advance to once loadMore has delivered it.
+  const [advanceTo, setAdvanceTo] = useState<number | null>(null);
+  useEffect(() => {
+    if (advanceTo === null || advanceTo >= items.length) return;
+    setAdvanceTo(null);
+    listRef.current?.scrollToIndex(advanceTo);
+  }, [advanceTo, items.length]);
+  const advance = useCallback((index: number) => {
+    if (index < items.length) listRef.current?.scrollToIndex(index);
+    else if (loadMore()) setAdvanceTo(index);
+    else setExhausted(true);
+  }, [items.length, loadMore]);
+
+  // Each answer counts once per game, however fast the taps come.
+  const hiddenNow = useRef(new Set<number>());
+  const onNotInterested = useCallback((game: CatalogGame) => {
+    if (hiddenNow.current.has(game.appid)) return;
+    hiddenNow.current.add(game.appid);
+    record('notInterested', game.genres);
+    hide(game.appid);
+    markSeen(game.appid);
+    advance(items.findIndex((g) => g.appid === game.appid) + 1);
+  }, [record, hide, markSeen, advance, items]);
+  const isInterested = useCallback((appid: number) => {
+    const saved = savedState.games[String(appid)];
+    return !!saved && !saved.deleted && saved.folders.includes(INTERESTED);
+  }, [savedState]);
+  const onInterested = useCallback((game: CatalogGame) => {
+    if (isInterested(game.appid)) return;
+    record('interested', game.genres);
+    saveInterested(game);
+    markSeen(game.appid);
+    toast.show(copy.savedToInterested);
+  }, [isInterested, record, saveInterested, markSeen, toast, copy]);
 
   const onInfo = useCallback((appid: number) => router.push(`/game/${appid}`), [router]);
 
@@ -70,6 +120,10 @@ export function FeedView({ data, filter, focused, emptyMessage }: Props) {
           onToggleMute={toggleMute}
           onTogglePause={onTogglePause}
           onInfo={onInfo}
+          onNotInterested={discover ? onNotInterested : undefined}
+          onInterested={discover ? onInterested : undefined}
+          isInterested={discover ? isInterested : undefined}
+          ref={listRef}
           listKey={filterKey(filter)}
         />
       ) : (

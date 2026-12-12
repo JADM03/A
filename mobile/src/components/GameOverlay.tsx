@@ -14,6 +14,8 @@ interface Props {
   muted: boolean;
   onToggleMute(): void;
   onInfo(): void;
+  /** Discover only: the answer buttons shown above Save. */
+  answers?: { interested: boolean; onNotInterested(): void; onInterested(): void };
 }
 
 const MAX_GENRES = 3;
@@ -35,7 +37,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   );
 }
 
-export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo }: Props) {
+export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo, answers }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   return (
@@ -52,6 +54,23 @@ export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo
         {game.releaseDateRaw !== '' && <Text style={styles.date}>{game.releaseDateRaw}</Text>}
       </View>
       <View style={[styles.actions, { bottom: insets.bottom + 24 }]}>
+        {answers && (
+          <>
+            <Pressable style={styles.action} onPress={answers.onNotInterested} accessibilityRole="button" accessibilityLabel={copy.notInterested} hitSlop={8}>
+              <Ionicons name="close-circle-outline" size={30} color="#fff" />
+            </Pressable>
+            <Pressable
+              style={styles.action}
+              onPress={answers.onInterested}
+              accessibilityRole="button"
+              accessibilityLabel={copy.interested}
+              accessibilityState={{ selected: answers.interested }}
+              hitSlop={8}
+            >
+              <Ionicons name={answers.interested ? 'heart' : 'heart-outline'} size={26} color={answers.interested ? '#a4d007' : '#fff'} />
+            </Pressable>
+          </>
+        )}
         <SaveButton game={game} />
         <Pressable style={styles.action} onPress={onToggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
           <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color="#fff" />

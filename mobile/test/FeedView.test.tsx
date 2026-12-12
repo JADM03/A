@@ -25,3 +25,12 @@ test('a game hidden elsewhere (Discover) disappears from the rendered feed witho
   expect(screen.queryByText(victim.name)).toBeNull();
   expect(screen.getByText(other.name)).toBeTruthy();
 });
+
+test('discover keeps a hidden game in the rendered list; for you drops it', async () => {
+  await render(<MuteProvider><Probe /><FeedView source="discover" data={data} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
+  await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+  const [victim] = catalog.filter((g) => screen.queryByText(g.name) !== null);
+  expect(victim).toBeTruthy();
+  await act(async () => { profileApi.hide(victim.appid); });
+  expect(screen.getByText(victim.name)).toBeTruthy();
+});

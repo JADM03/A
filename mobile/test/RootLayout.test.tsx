@@ -49,7 +49,7 @@ test('starting offline with a cached catalog shows the overlay, not the feed', a
   await mount();
   expect(await screen.findByText('No connection')).toBeTruthy();
   // The feed stays mounted underneath but is hidden from accessibility while the overlay is up.
-  const list = await screen.findByTestId('feed-list', { includeHiddenElements: true });
+  const [list] = await screen.findAllByTestId('feed-list', { includeHiddenElements: true });
   await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
   expect(screen.queryByTestId('feed-list')).toBeNull();
   expect(screen.queryByText('Cached Quest')).toBeNull();

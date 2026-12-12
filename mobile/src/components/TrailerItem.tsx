@@ -24,11 +24,16 @@ export interface TrailerItemProps {
   onTogglePause(): void;
   onAddToCart(game: CatalogGame): void;
   onInfo(appid: number): void;
+  /** Discover: both answers must be given to show the side buttons. */
+  onNotInterested?(game: CatalogGame): void;
+  onInterested?(game: CatalogGame): void;
+  /** The game is in the Interested folder (Discover). */
+  interested?: boolean;
   tracker: ViewTracker;
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
@@ -101,6 +106,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         muted={muted}
         onToggleMute={onToggleMute}
         onInfo={() => onInfo(game.appid)}
+        answers={onNotInterested && onInterested ? { interested, onNotInterested: () => onNotInterested(game), onInterested: () => onInterested(game) } : undefined}
       />
       {userPaused && active && (
         <View testID="play-icon" style={styles.playIcon}>
