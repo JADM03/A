@@ -1,0 +1,97 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import * as expoVideo from 'expo-video';
+import { router } from 'expo-router';
+import { Dimensions } from 'react-native';
+import { en as copy } from '../src/i18n/strings';
+import { game, savedGame } from './helpers';
+import { renderApp, savedApi } from './routerHarness';
+
+const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+
+const ids = [10, 11, 12, 13, 14];
+const catalogGames = ids.filter((id) => id !== 13).map((id) => game({ appid: id, name: `G${id}` }));
+const width = Dimensions.get('window').width;
+
+/** Seeds the saved games (newest first: 10, 11, ...) in the folder 'zelda' and returns its id. */
+async function seed(appids: number[] = ids) {
+  let zelda = '';
+  await act(async () => {
+    zelda = savedApi.createFolder('Zelda')!;
+    appids.forEach((id, i) => savedApi.restore(savedGame(id, { name: `G${id}`, savedAt: 1000 - i, folders: [zelda], updatedAt: 1 })));
+  });
+  return zelda;
+}
+
+/** Renders the folder grid, seeds the saved games, then opens the viewer the way a tap or an old link would. */
+async function openViewer(appid: number, appids?: number[]) {
+  await renderApp('/saved/all', { games: catalogGames });
+  await seed(appids);
+  await act(async () => { router.push(`/saved/all/${appid}`); });
+}
+const swipeTo = (page: number) =>
+  fireEvent(screen.getByTestId('viewer-list'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: page * width, y: 0 } } });
+/** Players still mounted (not released) that are playing. */
+const playing = () => players.filter((p) => p.playing && p.release.mock.calls.length === 0).length;
+
+beforeEach(() => resetPlayers());
+
+test('tapping a game in a folder opens the viewer on that game, with 2 / 5', async () => {
+  await renderApp('/saved/all', { games: catalogGames });
+  await seed();
+  await fireEvent.press(await screen.findByText('G11'));
+  expect(await screen.findByText(copy.pagerPosition(2, 5))).toBeTruthy();
+});
+
+test('swiping horizontally moves to the next and previous game', async () => {
+  await openViewer(10);
+  expect(await screen.findByText(copy.pagerPosition(1, 5))).toBeTruthy();
+  await swipeTo(1);
+  expect(screen.getByText(copy.pagerPosition(2, 5))).toBeTruthy();
+  await swipeTo(0);
+  expect(screen.getByText(copy.pagerPosition(1, 5))).toBeTruthy();
+});
+
+test('only the visible page plays', async () => {
+  await openViewer(10);
+  expect(await screen.findByText(copy.pagerPosition(1, 5))).toBeTruthy();
+  await act(async () => { players.forEach((p) => p.setStatus('readyToPlay')); });
+  expect(players.length).toBeGreaterThan(0);
+  expect(playing()).toBe(1);
+  await swipeTo(1);
+  await act(async () => { players.forEach((p) => p.setStatus('readyToPlay')); });
+  expect(playing()).toBe(1);
+  expect(screen.getByText(copy.pagerPosition(2, 5))).toBeTruthy();
+});
+
+test('removing the visible game from the folder moves to the next one; an empty folder closes the viewer', async () => {
+  await openViewer(10, [10, 11]);
+  expect(await screen.findByText(copy.pagerPosition(1, 2))).toBeTruthy();
+  await act(async () => { savedApi.unsave(10); });
+  expect(screen.getByText(copy.pagerPosition(1, 1))).toBeTruthy();
+  expect(screen.getAllByText('G11').length).toBeGreaterThan(0);
+  await act(async () => { savedApi.unsave(11); });
+  expect(screen.queryByText(copy.pagerPosition(1, 1))).toBeNull();
+  expect(screen.getByText(copy.savedEmptyHint)).toBeTruthy();
+});
+
+test('a sync that removes another game keeps the same game on screen', async () => {
+  await openViewer(12);
+  expect(await screen.findByText(copy.pagerPosition(3, 5))).toBeTruthy();
+  await act(async () => { savedApi.unsave(10); });
+  expect(screen.getByText(copy.pagerPosition(2, 4))).toBeTruthy();
+  expect(screen.getAllByText('G12').length).toBeGreaterThan(0);
+  await act(async () => { savedApi.unsave(14); });
+  expect(screen.getByText(copy.pagerPosition(2, 3))).toBeTruthy();
+});
+
+test('opening the viewer on a game not in the folder starts at the first game', async () => {
+  await openViewer(999);
+  expect(await screen.findByText(copy.pagerPosition(1, 5))).toBeTruthy();
+  expect(screen.getAllByText('G10').length).toBeGreaterThan(0);
+});
+
+test('a game missing from the catalog shows its saved card in the viewer', async () => {
+  await openViewer(13);
+  expect(await screen.findByText(copy.pagerPosition(4, 5))).toBeTruthy();
+  expect(await screen.findByText(copy.notInCatalog)).toBeTruthy();
+});

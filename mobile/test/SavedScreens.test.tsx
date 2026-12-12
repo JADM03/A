@@ -1,6 +1,6 @@
 import type { RegionPrices } from '@shared/catalog';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import SavedFolder from '../app/saved/[folder]';
+import SavedFolder from '../app/saved/[folder]/index';
 import SavedIndex from '../app/saved/index';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { en as copy } from '../src/i18n/strings';
@@ -78,7 +78,7 @@ test('a folder shows only its games with current prices; a game no longer in the
   expect(screen.queryByText('Beta')).toBeNull();
   expect(screen.queryByText('$10.00')).toBeNull();
   await fireEvent.press(screen.getByText('Alpha'));
-  expect(mockPush).toHaveBeenCalledWith('/game/10');
+  expect(mockPush).toHaveBeenCalledWith(`/saved/${mockParams.folder}/10`);
 });
 
 test('long press in a folder offers "Remove from this folder" and keeps the game in All', async () => {

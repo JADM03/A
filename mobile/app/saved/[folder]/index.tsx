@@ -5,14 +5,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActionMenu, type MenuSpec } from '../../src/components/ActionMenu';
-import { PriceLine } from '../../src/components/GameOverlay';
-import { TextPrompt } from '../../src/components/TextPrompt';
-import { useFolderSheet } from '../../src/components/FolderSheet';
-import { useCatalog } from '../../src/data/CatalogDataProvider';
-import { useSaved } from '../../src/saved/SavedProvider';
-import { gamesIn, INTERESTED, type SavedGame } from '../../src/saved/saved';
-import { useCopy } from '../../src/settings/SettingsProvider';
+import { ActionMenu, type MenuSpec } from '../../../src/components/ActionMenu';
+import { PriceLine } from '../../../src/components/GameOverlay';
+import { TextPrompt } from '../../../src/components/TextPrompt';
+import { useCatalog } from '../../../src/data/CatalogDataProvider';
+import { useSaved } from '../../../src/saved/SavedProvider';
+import { INTERESTED } from '../../../src/saved/saved';
+import { useFolderGames } from '../../../src/saved/useFolderGames';
+import { useGameMenu } from '../../../src/saved/useGameMenu';
+import { useCopy } from '../../../src/settings/SettingsProvider';
 
 export default function SavedFolder() {
   const { folder = 'all' } = useLocalSearchParams<{ folder: string }>();
@@ -21,7 +22,6 @@ export default function SavedFolder() {
   const copy = useCopy();
   const saved = useSaved();
   const catalog = useCatalog();
-  const openSheet = useFolderSheet();
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState<MenuSpec | null>(null);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -31,7 +31,8 @@ export default function SavedFolder() {
   const meta = folder === 'all' ? null : saved.state.folders[folder];
   const system = folder === INTERESTED || !!meta?.system;
   const title = folder === 'all' ? copy.allSaved : system ? copy.interestedFolder : meta && !meta.deleted ? meta.name : '';
-  const items = gamesIn(saved.state, folder);
+  const items = useFolderGames(folder);
+  const { openGameMenu, menuElement } = useGameMenu(folder);
   // The folder was deleted (here, or by a sync from another device): leave instead of showing an empty, nameless screen.
   const gone = meta?.deleted === true && !system;
   useEffect(() => {
@@ -58,21 +59,6 @@ export default function SavedFolder() {
         ],
       });
     }
-  };
-
-  const openGameMenu = (item: SavedGame) => {
-    const game = gamesById.get(item.appid);
-    const remove = folder === 'all'
-      ? { label: copy.removeFromSaved, onPress: () => saved.unsave(item.appid) }
-      : { label: copy.removeFromFolder, onPress: () => saved.setFolders(item.appid, item.folders.filter((id) => id !== folder)) };
-    setMenu({
-      title: game?.name ?? item.name,
-      actions: [
-        remove,
-        // The folder sheet needs the full catalog entry, so games that left the catalog cannot be organized.
-        ...(game ? [{ label: copy.folders, onPress: () => openSheet(game) }] : []),
-      ],
-    });
   };
 
   return (
@@ -106,7 +92,7 @@ export default function SavedFolder() {
             return (
               <Pressable
                 style={styles.tile}
-                onPress={() => router.push(`/game/${item.appid}`)}
+                onPress={() => router.push(`/saved/${folder}/${item.appid}`)}
                 onLongPress={() => openGameMenu(item)}
                 accessibilityRole="button"
               >
@@ -119,6 +105,7 @@ export default function SavedFolder() {
         />
       )}
       <ActionMenu menu={menu} onClose={() => setMenu(null)} />
+      {menuElement}
       <TextPrompt
         visible={renaming}
         title={copy.rename}

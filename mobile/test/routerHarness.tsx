@@ -5,21 +5,27 @@ import CategoryScreen from '../app/category/[key]';
 import Index from '../app/index';
 import SearchScreen from '../app/search';
 import GameDetails from '../app/game/[appid]';
+import FolderGrid from '../app/saved/[folder]/index';
+import FolderViewer from '../app/saved/[folder]/[appid]';
 import { CartProvider } from '../src/cart/CartProvider';
 import { SaveActionProvider } from '../src/components/FolderSheet';
 import { ToastProvider } from '../src/components/Toast';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { MuteProvider } from '../src/feed/MuteProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';
-import { SavedProvider } from '../src/saved/SavedProvider';
+import { SavedProvider, useSaved, type SavedApi } from '../src/saved/SavedProvider';
 import { SettingsProvider } from '../src/settings/SettingsProvider';
 import { catalog, prices } from './fixtures';
 import { enSettings, fakeFetch, memoryStore } from './helpers';
 import type { KeyValueStore } from '../src/data/catalogClient';
 
+/** The saved-games API of the app being rendered, for tests that seed or change saved games. */
+export let savedApi!: SavedApi;
+function SavedProbe() { savedApi = useSaved(); return null; }
+
 const pricesUs: RegionPrices = { ...prices, region: 'us', currency: 'USD' };
 
-/** Renders the real router (index, search, category, game) inside the app providers, English and in memory. */
+/** Renders the real router (index, search, category, game, saved folder and viewer) inside the app providers, English and in memory. */
 export function renderApp(initialUrl: string, { games = catalog, profileStore = memoryStore(), failFetch = false }: { games?: CatalogGame[]; profileStore?: KeyValueStore; failFetch?: boolean } = {}) {
   const routes = { '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs };
   const fetchFn = failFetch ? fakeFetch({}) : fakeFetch(routes);
@@ -37,6 +43,7 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
                 <MuteProvider>
                   <ToastProvider>
                     <SaveActionProvider>
+                      <SavedProbe />
                       <Stack screenOptions={{ headerShown: false }} />
                     </SaveActionProvider>
                   </ToastProvider>
@@ -49,7 +56,7 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
     );
   }
   return renderRouter(
-    { _layout: Layout, index: Index, search: SearchScreen, 'category/[key]': CategoryScreen, 'game/[appid]': GameDetails },
+    { _layout: Layout, index: Index, search: SearchScreen, 'category/[key]': CategoryScreen, 'game/[appid]': GameDetails, 'saved/[folder]/index': FolderGrid, 'saved/[folder]/[appid]': FolderViewer },
     { initialUrl },
   );
 }

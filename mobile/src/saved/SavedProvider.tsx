@@ -20,6 +20,8 @@ const SYNC_DEBOUNCE_MS = 2000;
 
 export interface SavedApi {
   state: SavedState;
+  /** The stored state has been read; before that `state` is empty. */
+  loaded: boolean;
   isSaved(appid: number): boolean;
   /** Saves or unsaves; returns what "Undo" needs. */
   toggle(game: CatalogGame): { saved: boolean; undo(): void };
@@ -259,9 +261,10 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
 
   const value = useMemo<SavedApi>(() => ({
     state,
+    loaded,
     isSaved: (appid) => isSaved(state, appid),
     toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested,
-  }), [state, toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested]);
+  }), [state, loaded, toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested]);
 
   return <SavedContext.Provider value={value}>{children}</SavedContext.Provider>;
 }
