@@ -45,17 +45,17 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
           <SavedProvider>
             <MuteProvider>
               <PlaybackProvider>
-              <ToastProvider>
-                <SaveActionProvider>
-                  <StatusBar style="light" />
-                  <View style={{ flex: 1 }}>
-                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
-                      <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
-                    </Stack>
-                    <OfflineOverlay />
-                  </View>
-                </SaveActionProvider>
-              </ToastProvider>
+                <ToastProvider>
+                  <SaveActionProvider>
+                    <StatusBar style="light" />
+                    <View style={{ flex: 1 }}>
+                      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
+                        <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
+                      </Stack>
+                      <OfflineOverlay />
+                    </View>
+                  </SaveActionProvider>
+                </ToastProvider>
               </PlaybackProvider>
             </MuteProvider>
           </SavedProvider>

@@ -12,4 +12,5 @@ jest.mock('@react-native-community/netinfo', () =>
 // Official mocks for the gesture libraries.
 require('react-native-gesture-handler/jestSetup');
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+// This path is internal to the library: re-check it on every SDK upgrade.
 jest.mock('react-native-worklets', () => require('react-native-worklets/lib/module/mock'));
