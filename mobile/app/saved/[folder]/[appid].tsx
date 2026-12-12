@@ -21,6 +21,8 @@ export default function FolderViewer() {
   const games = useFolderGames(folder);
   const { openGameMenu, menuElement } = useGameMenu(folder);
   const listRef = useRef<FlatList>(null);
+  // Dragging a timeline must not page to the next game.
+  const [scrubbing, setScrubbing] = useState(false);
 
   // The visible game is remembered by appid, so a sync that adds or removes other games does not move us.
   const [currentId, setCurrentId] = useState<number | null>(null);
@@ -78,6 +80,7 @@ export default function FolderViewer() {
           data={games}
           horizontal
           pagingEnabled
+          scrollEnabled={!scrubbing}
           showsHorizontalScrollIndicator={false}
           keyExtractor={(g) => String(g.appid)}
           testID="viewer-list"
@@ -89,7 +92,7 @@ export default function FolderViewer() {
           onMomentumScrollEnd={onSettle}
           renderItem={({ item }) => (
             <View style={{ width, flex: 1 }}>
-              <GameDetailsView appid={item.appid} active={item.appid === current.appid} focused={focused} />
+              <GameDetailsView appid={item.appid} active={item.appid === current.appid} focused={focused} onScrubbingChange={item.appid === current.appid ? setScrubbing : undefined} />
             </View>
           )}
         />

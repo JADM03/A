@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { CatalogGame, PriceEntry } from '@shared/catalog';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../cart/CartProvider';
@@ -19,7 +19,7 @@ import { useSaveAction } from './FolderSheet';
 import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
 import { FullScreenButton } from './FullScreenButton';
-import { Timeline } from './Timeline';
+import { Timeline, TIMELINE_HEIGHT } from './Timeline';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
@@ -30,10 +30,12 @@ interface Props {
   active: boolean;
   /** The screen is focused. */
   focused: boolean;
+  /** The timeline is being dragged: a pager around the page must not scroll. */
+  onScrubbingChange?(scrubbing: boolean): void;
 }
 
 /** One game's details: trailer on top (tap pauses), price, cart, save; a saved game missing from the catalog shows its saved image, name, a note and "View on Steam". */
-export function GameDetailsView({ appid, active, focused }: Props) {
+export function GameDetailsView({ appid, active, focused, onScrubbingChange }: Props) {
   const catalog = useCatalog();
   const copy = useCopy();
   const { state } = useSaved();
@@ -46,7 +48,7 @@ export function GameDetailsView({ appid, active, focused }: Props) {
   const { catalog: { games }, prices } = catalog.data;
   const game = games.find((g) => g.appid === appid);
   if (game) {
-    return <CatalogDetails game={game} price={prices.prices[String(appid)]} currency={prices.currency} active={active} focused={focused} />;
+    return <CatalogDetails game={game} price={prices.prices[String(appid)]} currency={prices.currency} active={active} focused={focused} onScrubbingChange={onScrubbingChange} />;
   }
   // A tombstone (just unsaved from this page) keeps the page up, showing "Save".
   const savedGame = state.games[String(appid)];
@@ -60,9 +62,10 @@ type CatalogProps = {
   currency: string;
   active: boolean;
   focused: boolean;
+  onScrubbingChange?(scrubbing: boolean): void;
 };
 
-function CatalogDetails({ game, price, currency, active, focused }: CatalogProps) {
+function CatalogDetails({ game, price, currency, active, focused, onScrubbingChange }: CatalogProps) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const cart = useCart();
@@ -77,6 +80,9 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
   const playerRef = useRef<TrailerPlayerHandle>(null);
   const [progress, setProgress] = useState({ current: 0, duration: 0 });
   const [scrubbing, setScrubbing] = useState(false);
+  const scrubCb = useRef(onScrubbingChange);
+  scrubCb.current = onScrubbingChange;
+  const onScrub = useCallback((s: boolean) => { setScrubbing(s); scrubCb.current?.(s); }, []);
 
   const source = pickSource(game.trailer, platform);
   const failed = source === null || failedId === game.appid;
@@ -117,7 +123,7 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
         )}
         {!failed && (
           <View style={styles.timeline}>
-            <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={setScrubbing} />
+            <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={onScrub} />
           </View>
         )}
         {!failed && <FullScreenButton style={styles.fullScreenButton} size={20} onPress={() => { void playerRef.current?.enterFullscreen(); }} />}
@@ -233,8 +239,8 @@ const styles = StyleSheet.create({
   media: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#111', overflow: 'hidden' },
   playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  fullScreenButton: { position: 'absolute', right: 56, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
-  muteButton: { position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
+  fullScreenButton: { position: 'absolute', right: 56, bottom: TIMELINE_HEIGHT + 8, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
+  muteButton: { position: 'absolute', right: 10, bottom: TIMELINE_HEIGHT + 8, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
   cartButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007', marginTop: 6 },

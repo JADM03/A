@@ -22,6 +22,8 @@ interface Props {
 }
 
 const MAX_GENRES = 3;
+/** Clear of the timeline band that sits on the safe area (28 pt tall), plus a little air. */
+const INFO_LIFT = 32;
 
 /** Price line shared by the feed overlay and the details screen. */
 export function PriceLine({ game, price, currency, size = 'md' }: { game: CatalogGame; price?: PriceEntry; currency: string; size?: 'md' | 'lg' }) {
@@ -46,7 +48,7 @@ export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo
   return (
     <View style={[StyleSheet.absoluteFill, styles.passThrough]}>
       <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.gradient} />
-      <View style={[styles.info, { paddingBottom: insets.bottom + 24 }]}>
+      <View style={[styles.info, { paddingBottom: insets.bottom + INFO_LIFT }]}>
         <Text style={styles.name} numberOfLines={2}>{game.name}</Text>
         <PriceLine game={game} price={price} currency={currency} />
         {game.genres.length > 0 && (
@@ -56,7 +58,7 @@ export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo
         )}
         {game.releaseDateRaw !== '' && <Text style={styles.date}>{game.releaseDateRaw}</Text>}
       </View>
-      <View style={[styles.actions, { bottom: insets.bottom + 24 }]}>
+      <View style={[styles.actions, { bottom: insets.bottom + INFO_LIFT }]}>
         {answers && (
           <>
             <Pressable style={styles.action} onPress={answers.onNotInterested} accessibilityRole="button" accessibilityLabel={copy.notInterested} hitSlop={8}>

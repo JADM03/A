@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
@@ -17,6 +18,7 @@ import { CartBurst } from './CartBurst';
 import { GameOverlay } from './GameOverlay';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 import { Timeline, TIMELINE_HEIGHT } from './Timeline';
+import { TOP_BAR_HEIGHT } from './TopBar';
 
 export interface TrailerItemProps {
   game: CatalogGame;
@@ -46,6 +48,7 @@ export interface TrailerItemProps {
 
 function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
+  const insets = useSafeAreaInsets();
   const { speed, setSpeed } = usePlayback();
   const source = pickSource(game.trailer, platform);
   // Keyed by appid so a recycled cell never inherits another game's failure.
@@ -121,8 +124,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   const zoomedSv = useSharedValue(false);
   const boxW = useSharedValue(0);
   const boxH = useSharedValue(height);
-  boxW.value = zoneWidth;
-  boxH.value = height;
+  useEffect(() => { boxH.value = height; }, [boxH, height]);
   const [zoomed, setZoomed] = useState(false);
   const zoomedRef = useRef(false);
   const zoomCb = useRef(onZoomChange);
@@ -254,7 +256,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
       )}
       {/* Stops above the timeline, which owns the touches in its own band. */}
       <GestureDetector gesture={gestures}>
-        <View testID="long-press-zone" style={styles.longPressZone} onLayout={(e) => setZoneWidth(e.nativeEvent.layout.width)} />
+        <View testID="long-press-zone" style={[styles.longPressZone, { bottom: insets.bottom + TIMELINE_HEIGHT }]} onLayout={(e) => { const w = e.nativeEvent.layout.width; boxW.value = w; setZoneWidth(w); }} />
       </GestureDetector>
       {!zoomed && <GameOverlay
         game={game}
@@ -267,7 +269,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         answers={onNotInterested && onInterested ? { interested, onNotInterested: () => onNotInterested(game), onInterested: () => onInterested(game) } : undefined}
       />}
       {active && mounted && !failed && !zoomed && (
-        <View style={styles.timeline}>
+        <View testID="timeline-bar" style={[styles.timeline, { bottom: insets.bottom }]}>
           <Timeline current={progress.current} duration={progress.duration} onSeek={(s) => playerRef.current?.seek(s)} onScrubbingChange={onScrub} />
         </View>
       )}
@@ -277,8 +279,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         </View>
       )}
       {holding && (
-        <View testID="hold-indicator" style={styles.holdBadge}>
-          <Text style={styles.holdText}>2x</Text>
+        <View testID="hold-indicator" style={[styles.holdBadge, { top: insets.top + TOP_BAR_HEIGHT + 12 }]}>
+          <Text style={styles.holdText}>2x ▸▸</Text>
         </View>
       )}
       <ActionMenu menu={menu} onClose={() => setMenuOpen(false)} />
@@ -299,10 +301,10 @@ const LONG_PRESS_SLOP = 10;
 const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: '#000', overflow: 'hidden' },
   backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
-  longPressZone: { position: 'absolute', top: 0, left: 0, right: 0, bottom: TIMELINE_HEIGHT },
-  holdBadge: { position: 'absolute', top: 72, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', pointerEvents: 'none' },
+  longPressZone: { position: 'absolute', top: 0, left: 0, right: 0 },
+  holdBadge: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', pointerEvents: 'none' },
   holdText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  timeline: { position: 'absolute', left: 0, right: 0 },
   playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   unavailableText: { color: '#fff', fontSize: 16, fontWeight: '600' },

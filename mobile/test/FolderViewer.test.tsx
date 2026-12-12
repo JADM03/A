@@ -162,3 +162,19 @@ test('deleting the folder closes the viewer', async () => {
   expect(screen.queryByText(copy.pagerPosition(1, 2))).toBeNull();
   expect(screen.queryByTestId('viewer-list')).toBeNull();
 });
+
+test('dragging the timeline locks the horizontal pager until release', async () => {
+  await openViewer(10);
+  expect(await screen.findByText(copy.pagerPosition(1, 5))).toBeTruthy();
+  const enabled = () => screen.getByTestId('viewer-list').props.scrollEnabled !== false;
+  const [visible] = players;
+  visible.duration = 100;
+  await act(async () => { visible.setStatus('readyToPlay'); });
+  const bar = screen.getAllByTestId('timeline')[0];
+  await fireEvent(bar, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 28 } } });
+  expect(enabled()).toBe(true);
+  await fireEvent(bar, 'responderGrant', { nativeEvent: { locationX: 100 } });
+  expect(enabled()).toBe(false);
+  await fireEvent(bar, 'responderRelease', { nativeEvent: { locationX: 100 } });
+  expect(enabled()).toBe(true);
+});

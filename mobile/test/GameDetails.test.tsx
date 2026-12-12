@@ -9,6 +9,7 @@ import { renderWithSettings as render } from './helpers';
 import type { RegionPrices } from '@shared/catalog';
 import GameDetails from '../app/game/[appid]';
 import { en as copy } from '../src/i18n/strings';
+import { TIMELINE_HEIGHT } from '../src/components/Timeline';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { game, fakeFetch, memoryStore } from './helpers';
 
@@ -238,4 +239,13 @@ test('the details page has the timeline and the full screen button', async () =>
   await fireEvent.press(screen.getByLabelText(copy.fullScreen));
   const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
   expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+});
+
+test('the full screen and sound buttons sit above the timeline band', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  expect(await screen.findByText('Released')).toBeTruthy();
+  const flat = (el: { props: { style?: unknown } }) => Object.assign({}, ...[el.props.style].flat(Infinity).filter(Boolean)) as { bottom: number };
+  expect(flat(screen.getByLabelText(copy.fullScreen)).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
+  expect(flat(screen.getByLabelText(copy.soundOff)).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
 });

@@ -1,10 +1,12 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { CatalogGame } from '@shared/catalog';
 import { ScrollView } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import Index from '../app/index';
 import { TrailerItem } from '../src/components/TrailerItem';
 import { TIMELINE_HEIGHT } from '../src/components/Timeline';
+import { TOP_BAR_HEIGHT } from '../src/components/TopBar';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { MuteProvider } from '../src/feed/MuteProvider';
 import { PlaybackProvider } from '../src/feed/PlaybackProvider';
@@ -58,11 +60,11 @@ describe('holding the screen', () => {
     for (const x of [20, 380]) {
       const g = await press(x);
       expect(player.playbackRate).toBe(2);
-      expect(screen.getByText('2x')).toBeTruthy();
+      expect(screen.getByText('2x ▸▸')).toBeTruthy();
       expect(screen.queryByText(copy.speed)).toBeNull();
       await act(async () => g.end());
       expect(player.playbackRate).toBe(1);
-      expect(screen.queryByText('2x')).toBeNull();
+      expect(screen.queryByText('2x ▸▸')).toBeNull();
     }
   });
 
@@ -83,7 +85,7 @@ describe('holding the screen', () => {
     // The native handler cancels once the finger travels; the feed's own scroll takes over.
     await act(async () => g.cancel());
     expect(player.playbackRate).toBe(1);
-    expect(screen.queryByText('2x')).toBeNull();
+    expect(screen.queryByText('2x ▸▸')).toBeNull();
     expect(screen.queryByText(copy.speed)).toBeNull();
     expect(props.onTogglePause).not.toHaveBeenCalled();
   });
@@ -96,7 +98,7 @@ describe('holding the screen', () => {
     // The list moved to another game under the finger.
     await view.rerender(<PlaybackProvider><TrailerItem {...props} active={false} /></PlaybackProvider>);
     expect(player.playbackRate).toBe(1);
-    expect(screen.queryByText('2x')).toBeNull();
+    expect(screen.queryByText('2x ▸▸')).toBeNull();
 
     // Lifting outside the video fails the gesture instead of ending it.
     await view.rerender(<PlaybackProvider><TrailerItem {...props} active /></PlaybackProvider>);
@@ -170,12 +172,28 @@ describe('holding the screen', () => {
     expect(StyleSheetFlat(zone.props.style).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
   });
 
+  test('with a safe area the timeline sits above the home indicator, the hold zone above the timeline and the 2x badge below the top bar', async () => {
+    const insets = { top: 47, bottom: 34, left: 0, right: 0 };
+    await render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets }}>
+        <PlaybackProvider><TrailerItem {...props} /></PlaybackProvider>
+      </SafeAreaProvider>,
+    );
+    const zone = screen.getByTestId('long-press-zone');
+    await fireEvent(zone, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: WIDTH, height: 700 } } });
+    expect(StyleSheetFlat(screen.getByTestId('timeline-bar').props.style).bottom).toBe(34);
+    expect(StyleSheetFlat(zone.props.style).bottom).toBe(34 + TIMELINE_HEIGHT);
+    const g = await press(20);
+    expect(StyleSheetFlat(screen.getByTestId('hold-indicator').props.style).top).toBe(47 + TOP_BAR_HEIGHT + 12);
+    await act(async () => g.end());
+  });
+
   test('the long press is off while the item is not the active one', async () => {
     await mount({ active: false });
     const [player] = players;
     const g = await press(20);
     expect(player.playbackRate).toBe(1);
-    expect(screen.queryByText('2x')).toBeNull();
+    expect(screen.queryByText('2x ▸▸')).toBeNull();
     await act(async () => g.end());
   });
 });
