@@ -1,6 +1,6 @@
 # GameFeed — Ajustes tras probar el plan 4 (diseño corto)
 
-**Estado:** PROPUESTO (2026-12-12)
+**Estado:** APROBADO (2026-12-12)
 **Rama:** `app-tweaks`, sale de `app-changes`
 **Parte de:** el plan 4 ([diseño](2026-12-10-cambios-tras-plan-3-design.md)). Este documento sustituye la sección 7.7 (Discover) de ese diseño y amplía las secciones 7.3 y 7.4.
 
@@ -61,7 +61,7 @@ Son las mismas del plan 4: coste 0, Expo Go, TypeScript strict, Jest, todos los 
 - **Arriba, el tráiler** en lugar de la imagen. Se reproduce cuando la ficha está visible y enfocada, y el toque pausa. Si el tráiler no está disponible en la plataforma, se muestra la imagen como hasta ahora.
 - **Debajo,** como ahora: nombre, precio, "Añadir al carrito" y "Guardar"/"Guardado".
 - **La ruta `/game/[appid]`** (desde el feed, la búsqueda o el carrito) usa la misma ficha, sin paso horizontal.
-- **Juego que ya no está en el catálogo,** si está guardado: se muestran su imagen y su nombre guardados, una nota "Ya no está en el catálogo de GameFeed" y un botón **"Ver en Steam"**, que abre la tienda de Steam del juego en el navegador integrado ya existente. No hay precio ni botón de carrito, y "Guardado" sigue funcionando.
+- **Juego que ya no está en el catálogo,** si está guardado: se muestran su imagen y su nombre guardados, una nota "Ya no está en el catálogo de GameFeed" y un botón **"Ver en Steam"**, que abre la página del juego en Steam (`https://store.steampowered.com/app/{appid}`) con el navegador del sistema o la app de Steam (decisión del constructor: el navegador integrado de la app está pensado para llevar el carrito y no para una página suelta). No hay precio ni botón de carrito, y "Guardado" sigue funcionando.
 - **Juego que no está en el catálogo ni en guardados:** sigue mostrando "Juego no encontrado".
 
 ### 5.3 Carpetas
@@ -129,3 +129,5 @@ Son las mismas del plan 4: coste 0, Expo Go, TypeScript strict, Jest, todos los 
 3. Discover se ordena por |puntuación| ascendente. Antes se ordenaba por puntuación ascendente, lo que ponía primero los géneros rechazados.
 4. Discover registra señales automáticas, igual que "Para ti".
 5. "Me interesa" no avanza solo; "No me interesa" sí.
+6. "Ver en Steam" abre el navegador del sistema (o la app de Steam), no el navegador integrado del carrito.
+7. En Discover, el juego ocultado con "No me interesa" se queda atrás en la lista: si vuelves deslizando hacia abajo lo ves, pero no vuelve a aparecer en lotes nuevos ni en "Para ti".
