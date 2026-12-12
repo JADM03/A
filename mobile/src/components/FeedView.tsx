@@ -66,6 +66,8 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
 
   // Discover: the list ran out while the last game was being answered.
   const [exhausted, setExhausted] = useState(false);
+  // New data (a catalog refresh or a region change) may bring games again.
+  useEffect(() => { setExhausted(false); }, [data]);
   const hasItems = items.length > 0 && !exhausted;
   useEffect(() => {
     if (hasItems && active >= items.length - FEED_CONFIG.loadMoreThreshold) loadMore();

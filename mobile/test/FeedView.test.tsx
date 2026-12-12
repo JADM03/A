@@ -34,3 +34,13 @@ test('a game hidden elsewhere leaves the list in discover too (only a game answe
   await act(async () => { profileApi.hide(victim.appid); });
   expect(screen.queryByText(victim.name)).toBeNull();
 });
+
+test('discover leaves the empty state when new data arrives after the list ran out', async () => {
+  const one: CatalogData = { ...data, catalog: { ...data.catalog, games: [catalog[0]] } };
+  const view = await render(<MuteProvider><FeedView source="discover" data={one} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
+  await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+  await fireEvent.press(screen.getByRole('button', { name: 'Not interested' }));
+  expect(screen.getByText('empty')).toBeTruthy();
+  await view.rerender(<MuteProvider><FeedView source="discover" data={{ ...one }} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
+  expect(screen.queryByText('empty')).toBeNull();
+});
