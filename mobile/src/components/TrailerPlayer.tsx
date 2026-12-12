@@ -40,8 +40,8 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
   const [frameShown, setFrameShown] = useState(false);
   const [errored, setErrored] = useState(false);
 
-  const live = useRef({ active, paused, tracker, onError, onProgress });
-  live.current = { active, paused, tracker, onError, onProgress };
+  const live = useRef({ active, paused, rate, tracker, onError, onProgress });
+  live.current = { active, paused, rate, tracker, onError, onProgress };
   const videoRef = useRef<VideoView>(null);
   // Second at which full screen was entered: native exit can hand the player back reset to the start.
   const enteredAt = useRef(0);
@@ -64,6 +64,9 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
   const onFullscreenEnter = () => { enteredAt.current = player.currentTime; };
   // Only a reset (back near 0 while we entered later) is undone; real progress made in full screen is kept.
   const onFullscreenExit = () => {
+    // The native speed menu changes the player's own rate; the session speed wins. Setting a rate can start
+    // playback on iOS, so play/pause is applied after it.
+    player.playbackRate = live.current.rate;
     if (player.currentTime < 1 && enteredAt.current > 1) player.currentTime = enteredAt.current;
     if (live.current.active && !live.current.paused) player.play();
     else player.pause();
@@ -93,7 +96,11 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
   }, [player]);
 
   useEffect(() => { player.muted = muted; }, [player, muted]);
-  useEffect(() => { player.playbackRate = rate; }, [player, rate]);
+  useEffect(() => {
+    player.playbackRate = rate;
+    // On iOS a non-zero rate starts playback: a paused player (neighbour, hidden tab, user pause) must stay paused.
+    if (!(live.current.active && !live.current.paused)) player.pause();
+  }, [player, rate]);
 
   const wasActive = useRef(false);
   useEffect(() => {

@@ -70,3 +70,53 @@ test('leaving full screen after real progress does not rewind the trailer', asyn
   await fireEvent(screen.getByTestId('video-view'), 'fullscreenExit');
   expect(player.currentTime).toBe(40);
 });
+
+describe('setting the rate never starts a paused player (iOS starts playing on a non-zero rate)', () => {
+  test('a speed change leaves a neighbour and a user-paused trailer paused and keeps the active one playing', async () => {
+    const view = await render(
+      <>
+        <TrailerPlayer {...base} rate={1} />
+        <TrailerPlayer {...base} active={false} paused rate={1} />
+        <TrailerPlayer {...base} paused rate={1} />
+      </>,
+    );
+    const [activePlayer, neighbour, userPaused] = players;
+    expect([activePlayer.playing, neighbour.playing, userPaused.playing]).toEqual([true, false, false]);
+    await view.rerender(
+      <>
+        <TrailerPlayer {...base} rate={1.5} />
+        <TrailerPlayer {...base} active={false} paused rate={1.5} />
+        <TrailerPlayer {...base} paused rate={1.5} />
+      </>,
+    );
+    expect(players.map((p) => p.playbackRate)).toEqual([1.5, 1.5, 1.5]);
+    expect([activePlayer.playing, neighbour.playing, userPaused.playing]).toEqual([true, false, false]);
+  });
+
+  test('a held 2x on a user-paused trailer does not start it', async () => {
+    const view = await render(<TrailerPlayer {...base} paused rate={1} />);
+    await view.rerender(<TrailerPlayer {...base} paused rate={2} />);
+    expect(players[0].playbackRate).toBe(2);
+    expect(players[0].playing).toBe(false);
+  });
+});
+
+test('leaving full screen puts the session speed back (the native speed menu changes the rate) without starting a paused trailer', async () => {
+  await render(<TrailerPlayer {...base} paused rate={1.25} />);
+  const [player] = players;
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenEnter');
+  player.playbackRate = 2; // chosen in the native player; iOS also starts it
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenExit');
+  expect(player.playbackRate).toBe(1.25);
+  expect(player.playing).toBe(false);
+});
+
+test('leaving full screen restores the speed and keeps a playing trailer playing', async () => {
+  await render(<TrailerPlayer {...base} rate={1.5} />);
+  const [player] = players;
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenEnter');
+  player.playbackRate = 0.5;
+  await fireEvent(screen.getByTestId('video-view'), 'fullscreenExit');
+  expect(player.playbackRate).toBe(1.5);
+  expect(player.playing).toBe(true);
+});

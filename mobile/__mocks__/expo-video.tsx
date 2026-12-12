@@ -9,7 +9,10 @@ type Status = 'idle' | 'loading' | 'readyToPlay' | 'error';
 export class FakePlayer {
   loop = false;
   muted = false;
-  playbackRate = 1;
+  // Models iOS: AVPlayer starts playing whenever a non-zero rate is set.
+  private _rate = 1;
+  get playbackRate() { return this._rate; }
+  set playbackRate(value: number) { this._rate = value; this.playing = true; }
   currentTime = 0;
   duration = 0;
   timeUpdateEventInterval = 0;
