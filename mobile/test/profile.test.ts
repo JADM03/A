@@ -62,7 +62,7 @@ test('a stored profile without hidden loads with hidden []', async () => {
   const bad = { ...stored, hidden: ['a'] };
   expect(await loadProfile(memoryStore({ 'profile:v1': JSON.stringify(bad) }))).toEqual(emptyProfile());
 });
-test('hide keeps the newest 2000, dedupes and dedupes', () => {
+test('hide keeps the newest 2000 and dedupes', () => {
   let p = emptyProfile();
   for (let i = 0; i < 2005; i++) p = hide(p, i);
   expect(p.hidden).toHaveLength(2000);
