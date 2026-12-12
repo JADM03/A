@@ -1,4 +1,10 @@
+import { useEffect } from 'react';
+import { Linking } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
+import * as expoVideo from 'expo-video';
+import { MuteProvider } from '../src/feed/MuteProvider';
+import { GameDetailsView } from '../src/components/GameDetailsView';
+import { useSaved } from '../src/saved/SavedProvider';
 import { renderWithSettings as render } from './helpers';
 import type { RegionPrices } from '@shared/catalog';
 import GameDetails from '../app/game/[appid]';
@@ -9,6 +15,7 @@ import { game, fakeFetch, memoryStore } from './helpers';
 const mockBack = jest.fn();
 let mockAppid = '10';
 jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
   useLocalSearchParams: () => ({ appid: mockAppid }),
   useRouter: () => ({ back: mockBack, replace: jest.fn(), canGoBack: () => true }),
 }));
@@ -22,16 +29,39 @@ const pricesUs: RegionPrices = {
   prices: { '10': { initial: 2000, final: 1500, discountPercent: 25, formatted: '$15.00' } },
 };
 
+const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+
+function SaveOnMount({ saved }: { saved: Parameters<ReturnType<typeof useSaved>['save']>[0] }) {
+  const { save } = useSaved();
+  useEffect(() => { save(saved); }, [save, saved]);
+  return null;
+}
+
+const gone = game({ appid: 50, name: 'Gone Game', headerImage: 'https://img/gone.jpg' });
+const goneNoImage = game({ appid: 51, name: 'Gone Bare', headerImage: '' });
+
+function renderView(appid: number, { active = true, extra }: { active?: boolean; extra?: React.ReactNode } = {}) {
+  const fetchFn = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs });
+  return render(
+    <MuteProvider>
+      <CatalogDataProvider region="us" deps={{ fetchFn, store: memoryStore() }}>
+        {extra}
+        <GameDetailsView appid={appid} active={active} focused />
+      </CatalogDataProvider>
+    </MuteProvider>,
+  );
+}
+
 function renderDetails() {
   const fetchFn = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs });
   return render(
     <CatalogDataProvider region="us" deps={{ fetchFn, store: memoryStore() }}>
-      <GameDetails />
+      <MuteProvider><GameDetails /></MuteProvider>
     </CatalogDataProvider>,
   );
 }
 
-beforeEach(() => mockBack.mockClear());
+beforeEach(() => { mockBack.mockClear(); resetPlayers(); });
 
 test('shows the game with price, genres, categories, date and reviews', async () => {
   mockAppid = '10';
@@ -77,4 +107,64 @@ test('has Add to cart and Save buttons', async () => {
   await fireEvent.press(save);
   expect(screen.getByLabelText(copy.saved)).toBeTruthy();
   expect(screen.getByText(copy.chooseFolder)).toBeTruthy();
+});
+
+test('the trailer plays on top in place of the image, and a tap pauses it', async () => {
+  await renderView(10);
+  expect(await screen.findByTestId('video-view')).toBeTruthy();
+  expect(screen.queryByTestId('details-image')).toBeNull();
+  const [p] = players;
+  expect(p.play).toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('details-trailer'));
+  expect(p.pause).toHaveBeenCalled();
+  expect(screen.getByTestId('play-icon')).toBeTruthy();
+  p.play.mockClear();
+  await fireEvent.press(screen.getByTestId('details-trailer'));
+  expect(p.play).toHaveBeenCalled();
+  expect(screen.queryByTestId('play-icon')).toBeNull();
+});
+
+test('the image shows when there is no trailer for the platform', async () => {
+  games.push(game({ appid: 12, name: 'No trailer', headerImage: 'https://img/h.jpg', trailer: { thumbnail: 't' } as never }));
+  await renderView(12);
+  expect(await screen.findByText('No trailer')).toBeTruthy();
+  expect(screen.getByTestId('details-image')).toBeTruthy();
+  expect(screen.queryByTestId('video-view')).toBeNull();
+  games.pop();
+});
+
+test('the trailer does not play when active is false', async () => {
+  await renderView(10, { active: false });
+  expect(await screen.findByText('Released')).toBeTruthy();
+  expect(players[0].play).not.toHaveBeenCalled();
+});
+
+test('a saved game missing from the catalog shows its saved image, name, the note and View on Steam, with no price or cart button', async () => {
+  await renderView(50, { extra: <SaveOnMount saved={gone} /> });
+  expect(await screen.findByText('Gone Game')).toBeTruthy();
+  expect(screen.getByText(copy.notInCatalog)).toBeTruthy();
+  expect(screen.getByTestId('details-image')).toBeTruthy();
+  expect(screen.getByLabelText(copy.viewOnSteam)).toBeTruthy();
+  expect(screen.queryByLabelText(copy.addToCart)).toBeNull();
+  expect(screen.queryByTestId('video-view')).toBeNull();
+});
+
+test('View on Steam opens the store page', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  await renderView(50, { extra: <SaveOnMount saved={gone} /> });
+  await fireEvent.press(await screen.findByLabelText(copy.viewOnSteam));
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/50');
+  open.mockRestore();
+});
+
+test('a saved game missing from the catalog with no saved image shows the name and View on Steam without an image', async () => {
+  await renderView(51, { extra: <SaveOnMount saved={goneNoImage} /> });
+  expect(await screen.findByText('Gone Bare')).toBeTruthy();
+  expect(screen.getByLabelText(copy.viewOnSteam)).toBeTruthy();
+  expect(screen.queryByTestId('details-image')).toBeNull();
+});
+
+test('an unknown game that is not saved still shows Game not found', async () => {
+  await renderView(999);
+  expect(await screen.findByText(copy.notFound)).toBeTruthy();
 });
