@@ -134,3 +134,31 @@ test('a toast shown from the viewer is rendered', async () => {
   await fireEvent.press((await screen.findAllByLabelText(copy.saved))[0]);
   expect(await screen.findByText(copy.removedFromSaved)).toBeTruthy();
 });
+
+/** Opens the viewer inside the real folder 'zelda' (not 'all'), the way a tap on the folder grid does. */
+async function openFolderViewer(appid: number, appids: number[] = ids) {
+  await renderApp('/saved/all', { games: catalogGames });
+  const zelda = await seed(appids);
+  await act(async () => { router.push(`/saved/${zelda}/${appid}`); });
+  return zelda;
+}
+
+test('in a real folder, the menu removes the game from this folder and moves to the next one', async () => {
+  const zelda = await openFolderViewer(10, [10, 11, 12]);
+  expect(await screen.findByText(copy.pagerPosition(1, 3))).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText(copy.gameMenu));
+  await fireEvent.press(await screen.findByText(copy.removeFromFolder));
+  expect(screen.getByText(copy.pagerPosition(1, 2))).toBeTruthy();
+  expect(screen.getAllByText('G11').length).toBeGreaterThan(0);
+  // The game is only out of the folder: it is still saved.
+  expect(savedApi.state.games['10'].deleted).toBeFalsy();
+  expect(savedApi.state.games['10'].folders).not.toContain(zelda);
+});
+
+test('deleting the folder closes the viewer', async () => {
+  const zelda = await openFolderViewer(10, [10, 11]);
+  expect(await screen.findByText(copy.pagerPosition(1, 2))).toBeTruthy();
+  await act(async () => { savedApi.deleteFolder(zelda); });
+  expect(screen.queryByText(copy.pagerPosition(1, 2))).toBeNull();
+  expect(screen.queryByTestId('viewer-list')).toBeNull();
+});
