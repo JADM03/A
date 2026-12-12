@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,8 +8,6 @@ import { useSaved } from '../../../src/saved/SavedProvider';
 import { useFolderGames } from '../../../src/saved/useFolderGames';
 import { useGameMenu } from '../../../src/saved/useGameMenu';
 import { useCopy } from '../../../src/settings/SettingsProvider';
-
-const MODAL = { presentation: 'modal' } as const;
 
 /** Full-screen horizontal viewer over the games of a folder: swipe to move between them. */
 export default function FolderViewer() {
@@ -74,7 +72,6 @@ export default function FolderViewer() {
   const current = index >= 0 ? games[index] : undefined;
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={MODAL} />
       {current && (
         <FlatList
           ref={listRef}

@@ -48,7 +48,7 @@ Son las mismas del plan 4: coste 0, Expo Go, TypeScript strict, Jest, todos los 
 
 - **Al abrirse.** Tocar un juego en la cuadrícula de una carpeta (o en "Todos") abre el visor en ese juego.
 - **Paso entre juegos.** Deslizar a izquierda o derecha pasa al juego anterior o siguiente, en el mismo orden de la cuadrícula. Arriba se ve el nombre, la posición ("2 / 5") y "⋯".
-- **Cerrar.** La flecha "‹" vuelve a la cuadrícula. En iOS, deslizar hacia abajo cierra el visor, porque se presenta como hoja modal (`presentation: 'modal'` de expo-router). La cuadrícula conserva su posición.
+- **Cerrar.** La flecha "‹" vuelve a la cuadrícula. En iOS, deslizar hacia abajo cierra el visor: es una pantalla normal de la pila que sube desde abajo (no una hoja modal), para que el aviso y la pantalla de sin conexión sigan visibles. La cuadrícula conserva su posición.
 - **Contenido de cada página.** Cada página es la **ficha del juego** (5.2).
 - **Reproducción.** Solo reproduce la página visible. Un toque pausa o reanuda el tráiler. El sonido usa el mismo silencio global (`useMute`).
 - **"⋯".** Ofrece las mismas acciones que la pulsación larga en la cuadrícula: quitar de la carpeta (o de guardados, si es "Todos") y elegir carpetas.
@@ -125,7 +125,7 @@ Son las mismas del plan 4: coste 0, Expo Go, TypeScript strict, Jest, todos los 
 ## 8. Decisiones del constructor (para revisar)
 
 1. Cada página del visor es la ficha con el tráiler arriba, no el tráiler a pantalla completa. El autor lo aceptó para probarlo.
-2. El visor se presenta como hoja modal en iOS, para tener el gesto nativo de deslizar hacia abajo para cerrar.
+2. El visor es una pantalla normal que sube desde abajo y se cierra deslizando hacia abajo (no una hoja modal: un modal nativo tapa el aviso y la pantalla de sin conexión).
 3. Discover se ordena por |puntuación| ascendente. Antes se ordenaba por puntuación ascendente, lo que ponía primero los géneros rechazados.
 4. Discover registra señales automáticas, igual que "Para ti".
 5. "Me interesa" no avanza solo; "No me interesa" sí.

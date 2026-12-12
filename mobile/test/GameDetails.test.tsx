@@ -218,3 +218,14 @@ test('a manual pause is forgotten when the page stops being active', async () =>
   expect(screen.queryByTestId('play-icon')).toBeNull();
   expect(players[0].playing).toBe(true);
 });
+
+test('the sound button over the trailer toggles the global mute and the player', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  await fireEvent.press(await screen.findByLabelText(copy.soundOff));
+  expect(screen.getByLabelText(copy.soundOn)).toBeTruthy();
+  expect(players.every((p) => p.muted === false)).toBe(true);
+  await fireEvent.press(screen.getByLabelText(copy.soundOn));
+  expect(screen.getByLabelText(copy.soundOff)).toBeTruthy();
+  expect(players.every((p) => p.muted === true)).toBe(true);
+});

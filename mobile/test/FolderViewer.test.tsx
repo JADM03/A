@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Dimensions, FlatList } from 'react-native';
 import { en as copy } from '../src/i18n/strings';
 import { game, savedGame } from './helpers';
+import { VIEWER_SCREEN_OPTIONS } from '../app/_layout';
 import { renderApp, savedApi } from './routerHarness';
 
 const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
@@ -120,4 +121,16 @@ describe('realigning the list', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith({ index: 1, animated: false });
   });
+});
+
+test('the viewer is a normal stack screen that slides up and swipes down, not a modal', () => {
+  expect(VIEWER_SCREEN_OPTIONS).toEqual({ animation: 'slide_from_bottom', gestureDirection: 'vertical', fullScreenGestureEnabled: true });
+  expect(VIEWER_SCREEN_OPTIONS).not.toHaveProperty('presentation');
+});
+
+test('a toast shown from the viewer is rendered', async () => {
+  await openViewer(10);
+  expect(await screen.findByText(copy.pagerPosition(1, 5))).toBeTruthy();
+  await fireEvent.press((await screen.findAllByLabelText(copy.saved))[0]);
+  expect(await screen.findByText(copy.removedFromSaved)).toBeTruthy();
 });

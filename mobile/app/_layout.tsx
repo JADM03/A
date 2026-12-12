@@ -19,6 +19,12 @@ import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider'
 SplashScreen.preventAutoHideAsync().catch(() => {});
 const SPLASH_CAP_MS = 5000;
 
+/**
+ * The saved-games viewer is a normal stack screen (not a modal sheet, which would cover the toast and the offline
+ * screen): it slides up from below and closes with a downward swipe.
+ */
+export const VIEWER_SCREEN_OPTIONS = { animation: 'slide_from_bottom', gestureDirection: 'vertical', fullScreenGestureEnabled: true } as const;
+
 /** Reports once the catalog has answered, with data or with an error. */
 function CatalogAnswered({ onAnswered }: { onAnswered(): void }) {
   const { status } = useCatalog();
@@ -40,7 +46,9 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                 <SaveActionProvider>
                   <StatusBar style="light" />
                   <View style={{ flex: 1 }}>
-                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }} />
+                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
+                      <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
+                    </Stack>
                     <OfflineOverlay />
                   </View>
                 </SaveActionProvider>

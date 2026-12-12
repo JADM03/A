@@ -65,7 +65,7 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
   const cart = useCart();
   const { isSaved } = useSaved();
   const toggleSave = useSaveAction();
-  const { muted } = useMute();
+  const { muted, toggleMute } = useMute();
   const paused = usePlaybackPaused(focused);
   const tracker = useMemo(() => new ViewTracker(), []);
   const [userPaused, setUserPaused] = useState(false);
@@ -104,6 +104,11 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
           />
         ) : (
           <Image testID="details-image" source={{ uri: game.headerImage }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        )}
+        {!failed && (
+          <Pressable style={styles.muteButton} onPress={toggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
+            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color="#fff" />
+          </Pressable>
         )}
         {userPaused && active && !failed && (
           <View testID="play-icon" style={styles.playIcon}>
@@ -211,6 +216,7 @@ const styles = StyleSheet.create({
   message: { color: '#fff', fontSize: 16, textAlign: 'center' },
   media: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#111', overflow: 'hidden' },
   playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+  muteButton: { position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
   cartButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007', marginTop: 6 },
