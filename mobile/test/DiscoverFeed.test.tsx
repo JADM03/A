@@ -151,18 +151,44 @@ test('interested saves to the Me interesa folder, raises its genres, marks the b
   expect(probe.profile.weights[genre]).toBe(3);
 });
 
-test('switching tabs keeps the position in both feeds', async () => {
+test('switching tabs keeps the position in both feeds and plays only the shown one', async () => {
   await openDiscover();
+  const hidden = { includeHiddenElements: true };
+  const listOf = (tab: 'forYou' | 'discover') => screen.getAllByTestId('feed-list', hidden)[tab === 'forYou' ? 0 : 1];
+  /** Items holding a player (the active one and its neighbours) in a list, shown or not. */
+  const mountedIn = (tab: 'forYou' | 'discover') => within(listOf(tab)).getAllByTestId('trailer-item', hidden)
+    .filter((el) => within(el).queryByTestId('video-view', hidden) !== null)
+    .map((el) => within(el).getByText(/^Game \d+$/, hidden).props.children as string);
+  const playingIn = (tab: 'forYou' | 'discover') => within(listOf(tab)).queryAllByTestId('video-view', hidden)
+    .filter((v) => v.props.player.playing).length;
+  const show = async (label: string) => { await fireEvent.press(screen.getByRole('button', { name: label })); await act(async () => {}); };
+
+  const discoverStart = mountedIn('discover');
   await scrollEnd(1);
-  const discoverNames = names();
-  await fireEvent.press(screen.getByRole('button', { name: copy.tabs.forYou }));
-  await act(async () => {});
-  const forYouNames = names();
-  expect(forYouNames).not.toEqual(discoverNames);
-  await fireEvent.press(screen.getByRole('button', { name: copy.tabs.discover }));
-  expect(names()).toEqual(discoverNames);
-  await fireEvent.press(screen.getByRole('button', { name: copy.tabs.forYou }));
-  expect(names()).toEqual(forYouNames);
+  const discoverMoved = mountedIn('discover');
+  expect(discoverMoved).toHaveLength(3);
+  expect(discoverMoved).not.toEqual(discoverStart);
+  expect(playingIn('discover')).toBeGreaterThan(0);
+
+  await show(copy.tabs.forYou);
+  expect(playingIn('discover')).toBe(0);
+  await scrollEnd(1);
+  const forYouMoved = mountedIn('forYou');
+  expect(forYouMoved).toHaveLength(3);
+  expect(playingIn('forYou')).toBeGreaterThan(0);
+  expect(playingIn('discover')).toBe(0);
+
+  await show(copy.tabs.discover);
+  expect(mountedIn('discover')).toEqual(discoverMoved);
+  expect(mountedIn('forYou')).toEqual(forYouMoved);
+  expect(playingIn('discover')).toBeGreaterThan(0);
+  expect(playingIn('forYou')).toBe(0);
+
+  await show(copy.tabs.forYou);
+  expect(mountedIn('forYou')).toEqual(forYouMoved);
+  expect(mountedIn('discover')).toEqual(discoverMoved);
+  expect(playingIn('forYou')).toBeGreaterThan(0);
+  expect(playingIn('discover')).toBe(0);
 });
 
 test('an old discover:v1 entry is removed at startup', async () => {
