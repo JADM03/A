@@ -4,10 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { createTapDetector } from '../feed/tap';
-import { clampPan, clampScale, easeTo, IDLE_ZOOM, ZOOM_ON, type ZoomState } from '../feed/zoom';
+import { clampPan, clampScale, SNAP_MS, ZOOM_ON } from '../feed/zoom';
 import type { ViewTracker } from '../feed/viewTracker';
 import { useCopy } from '../settings/SettingsProvider';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
@@ -107,75 +109,90 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
     })
     // Runs on end, cancel and fail alike: the speed never stays at 2x.
     .onFinalize(() => setHolding(false)), [canHold, detector]);
-  // Pinch zooms the video layer from 1x to 3x and one finger moves it while zoomed. Zoomed hides the panel.
-  const [zoom, setZoomState] = useState<ZoomState>(IDLE_ZOOM);
-  const zoomRef = useRef<ZoomState>(IDLE_ZOOM);
-  const zoomed = zoom.scale > ZOOM_ON;
+  // Pinch zooms the video layer from 1x to 3x and one finger moves it while zoomed. The transform lives in shared
+  // values (UI thread); JS only hears when the zoomed state changes. Zoomed hides the panel and is latched for the
+  // whole gesture, so hovering around 1x never flickers: it is resolved when the fingers lift.
+  const scale = useSharedValue(1);
+  const panX = useSharedValue(0);
+  const panY = useSharedValue(0);
+  const baseScale = useSharedValue(1);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const zoomedSv = useSharedValue(false);
+  const boxW = useSharedValue(0);
+  const boxH = useSharedValue(height);
+  boxW.value = zoneWidth;
+  boxH.value = height;
+  const [zoomed, setZoomed] = useState(false);
+  const zoomedRef = useRef(false);
   const zoomCb = useRef(onZoomChange);
   zoomCb.current = onZoomChange;
-  const stopEase = useRef<(() => void) | null>(null);
-  const putZoom = useCallback((next: ZoomState) => {
-    const was = zoomRef.current.scale > ZOOM_ON;
-    zoomRef.current = next;
-    setZoomState(next);
-    if (was !== next.scale > ZOOM_ON) zoomCb.current?.(next.scale > ZOOM_ON);
+  const setZoom = useCallback((on: boolean) => {
+    if (zoomedRef.current === on) return;
+    zoomedRef.current = on;
+    setZoomed(on);
+    zoomCb.current?.(on);
   }, []);
   const resetZoom = useCallback(() => {
-    stopEase.current?.();
-    stopEase.current = null;
-    putZoom(IDLE_ZOOM);
-  }, [putZoom]);
+    cancelAnimation(scale); cancelAnimation(panX); cancelAnimation(panY);
+    scale.value = 1; panX.value = 0; panY.value = 0; zoomedSv.value = false;
+    setZoom(false);
+  }, [scale, panX, panY, zoomedSv, setZoom]);
   // The zoom belongs to the active game: it starts again at 1x for the next one.
   useEffect(() => { resetZoom(); }, [canHold, game.appid, resetZoom]);
-  // A recycled or removed item must not leave the list locked, nor keep animating.
-  useEffect(() => () => {
-    stopEase.current?.();
-    if (zoomRef.current.scale > ZOOM_ON) zoomCb.current?.(false);
-  }, []);
-  const size = useRef({ width: 0, height });
-  size.current = { width: zoneWidth, height };
-  const pinchBase = useRef(IDLE_ZOOM);
+  // A recycled or removed item must not leave the list locked.
+  useEffect(() => () => { if (zoomedRef.current) zoomCb.current?.(false); }, []);
+  // A touch that moves the picture is not a tap.
+  const zoomTouched = useCallback(() => { heldRef.current = true; detector.cancel(); }, [detector]);
   const pinch = useMemo(() => Gesture.Pinch()
     .withTestId('trailer-pinch')
     .enabled(canHold)
-    .runOnJS(true)
     .onStart(() => {
-      stopEase.current?.();
-      pinchBase.current = zoomRef.current;
-      heldRef.current = true;
-      detector.cancel();
+      'worklet';
+      cancelAnimation(scale);
+      baseScale.value = scale.value;
+      scheduleOnRN(zoomTouched);
     })
     .onUpdate((e) => {
-      const scale = clampScale(pinchBase.current.scale * e.scale);
-      putZoom({
-        scale,
-        x: clampPan(zoomRef.current.x, scale, size.current.width),
-        y: clampPan(zoomRef.current.y, scale, size.current.height),
-      });
+      'worklet';
+      const next = clampScale(baseScale.value * e.scale);
+      scale.value = next;
+      panX.value = clampPan(panX.value, next, boxW.value);
+      panY.value = clampPan(panY.value, next, boxH.value);
+      if (next > ZOOM_ON && !zoomedSv.value) {
+        zoomedSv.value = true;
+        scheduleOnRN(setZoom, true);
+      }
     })
     // Letting go close to 1x goes back to it, animated, and brings the panel back.
     .onFinalize(() => {
-      const z = zoomRef.current;
-      if (z.scale > ZOOM_ON || (z.scale === 1 && z.x === 0 && z.y === 0)) return;
-      stopEase.current = easeTo(zoomRef.current, IDLE_ZOOM, putZoom);
-    }), [canHold, detector, putZoom]);
-  const panStart = useRef(IDLE_ZOOM);
+      'worklet';
+      if (scale.value > ZOOM_ON) return;
+      scale.value = withTiming(1, { duration: SNAP_MS });
+      panX.value = withTiming(0, { duration: SNAP_MS });
+      panY.value = withTiming(0, { duration: SNAP_MS });
+      zoomedSv.value = false;
+      scheduleOnRN(setZoom, false);
+    }), [canHold, scale, panX, panY, baseScale, boxW, boxH, zoomedSv, zoomTouched, setZoom]);
   const pan = useMemo(() => Gesture.Pan()
     .withTestId('trailer-pan')
     .enabled(canHold && zoomed)
     .maxPointers(1)
-    .runOnJS(true)
-    .onStart(() => { panStart.current = zoomRef.current; heldRef.current = true; detector.cancel(); })
+    .onStart(() => {
+      'worklet';
+      startX.value = panX.value;
+      startY.value = panY.value;
+      scheduleOnRN(zoomTouched);
+    })
     .onUpdate((e) => {
-      const { scale } = zoomRef.current;
-      putZoom({
-        scale,
-        x: clampPan(panStart.current.x + e.translationX, scale, size.current.width),
-        y: clampPan(panStart.current.y + e.translationY, scale, size.current.height),
-      });
-    }), [canHold, zoomed, detector, putZoom]);
+      'worklet';
+      panX.value = clampPan(startX.value + e.translationX, scale.value, boxW.value);
+      panY.value = clampPan(startY.value + e.translationY, scale.value, boxH.value);
+    }), [canHold, zoomed, scale, panX, panY, startX, startY, boxW, boxH, zoomTouched]);
   const gestures = useMemo(() => Gesture.Simultaneous(longPress, pinch, pan), [longPress, pinch, pan]);
-  const zoomStyle = { transform: [{ translateX: zoom.x }, { translateY: zoom.y }, { scale: zoom.scale }] };
+  const zoomStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: panX.value }, { translateY: panY.value }, { scale: scale.value }],
+  }));
 
   const onPress = useCallback(() => {
     if (heldRef.current) { heldRef.current = false; return; }
@@ -203,7 +220,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         transition={0}
       />
       <View style={styles.backdropShade} />
-      <View testID="zoom-layer" style={[StyleSheet.absoluteFill, zoomStyle]}>
+      <Animated.View testID="zoom-layer" style={[StyleSheet.absoluteFill, zoomStyle]}>
         {mounted && !failed ? (
           <TrailerPlayer
             key={source}
@@ -229,7 +246,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
             transition={0}
           />
         )}
-      </View>
+      </Animated.View>
       {mounted && failed && (
         <View style={styles.unavailable}>
           <Text style={styles.unavailableText}>{copy.trailerUnavailable}</Text>

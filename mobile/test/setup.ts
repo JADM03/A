@@ -9,11 +9,10 @@ require('@shopify/flash-list/jestSetup');
 jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
-// Official mocks for the gesture libraries.
+// Gesture handler's official Jest setup. Reanimated runs for real in its JS mode (see the resolver in jest.config.js).
 require('react-native-gesture-handler/jestSetup');
-jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 // This path is internal to the library: re-check it on every SDK upgrade.
 jest.mock('react-native-worklets', () => require('react-native-worklets/lib/module/mock'));
-// Load the gesture library first: its reanimated wrapper must see the finished mock, not a partly built one
+// Load the gesture library first: its reanimated wrapper must see the finished worklets mock
 // when a test file imports something that pulls reanimated in before gesture-handler.
 require('react-native-gesture-handler');

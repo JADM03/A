@@ -1,5 +1,7 @@
 module.exports = {
   preset: 'jest-expo',
+  // Reanimated's own Jest resolver: swaps the native-only modules for their JS versions.
+  resolver: 'react-native-reanimated/jest/resolver',
   moduleNameMapper: { '^@shared/(.*)$': '<rootDir>/../shared/$1' },
   setupFiles: ['<rootDir>/test/setup.ts'],
   // jest-expo's pattern plus @shopify/flash-list, which ships ES modules.

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { setUpTests } from 'react-native-reanimated';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { FeedList } from '../src/components/FeedList';
 import { TrailerItem } from '../src/components/TrailerItem';
@@ -11,6 +12,8 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
   useRouter: () => ({ push: jest.fn() }),
 }));
+
+setUpTests(); // toHaveAnimatedStyle
 
 const game = catalog[0];
 const layout = (width: number, height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
@@ -46,9 +49,12 @@ async function touchDown() {
   const g = createGestureController(getByGestureTestId('trailer-long-press'));
   await act(async () => { g.begin({ x: 200, y: 300 }); g.fail(); });
 }
-function layerStyle() {
-  const style = Object.assign({}, ...[screen.getByTestId('zoom-layer').props.style].flat(Infinity).filter(Boolean)) as { transform: Record<string, number>[] };
-  return Object.assign({}, ...style.transform) as { scale: number; translateX: number; translateY: number };
+/** Lets the animated style catch up with the shared values (and any snap-back finish). */
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+async function expectLayer(expected: { scale: number; translateX: number; translateY: number }) {
+  await settle();
+  // The matcher comes from setUpTests; its typings target the older jest globals.
+  (expect(screen.getByTestId('zoom-layer')) as unknown as { toHaveAnimatedStyle(style: object): void }).toHaveAnimatedStyle({ transform: [{ translateX: expected.translateX }, { translateY: expected.translateY }, { scale: expected.scale }] });
 }
 const overlayShown = () => screen.queryByText(game.name) !== null;
 
@@ -71,7 +77,7 @@ describe('pinch zoom', () => {
     expect(overlayShown()).toBe(true);
     expect(screen.getByTestId('timeline')).toBeTruthy();
     expect(props.onZoomChange).toHaveBeenLastCalledWith(false);
-    expect(layerStyle().scale).toBe(1);
+    await expectLayer({ scale: 1, translateX: 0, translateY: 0 });
   });
 
   test('a pinch that ends just above 1 (under 1.01) snaps back to 1 without hiding anything', async () => {
@@ -79,25 +85,42 @@ describe('pinch zoom', () => {
     await pinch(1.005);
     expect(overlayShown()).toBe(true);
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
-    expect(layerStyle()).toEqual({ scale: 1, translateX: 0, translateY: 0 });
+    await expectLayer({ scale: 1, translateX: 0, translateY: 0 });
     expect(props.onZoomChange).not.toHaveBeenCalledWith(true);
+  });
+
+  test('zoomed stays latched during a gesture and is resolved when the fingers lift', async () => {
+    await mount();
+    const g = pinchController();
+    await act(async () => { g.begin(); g.activate(); g.update({ scale: 2 }); });
+    expect(props.onZoomChange.mock.calls).toEqual([[true]]);
+    await act(async () => g.end({ scale: 2 }));
+    const back = pinchController();
+    await act(async () => { back.begin(); back.activate(); });
+    // Hovering around 1.01 on the way down and up again: nothing flickers.
+    for (const scale of [0.5, 0.505, 0.4, 0.51, 0.3, 0.502]) await act(async () => { back.update({ scale }); });
+    expect(overlayShown()).toBe(false);
+    expect(props.onZoomChange.mock.calls).toEqual([[true]]);
+    await act(async () => back.end({ scale: 0.502 }));
+    expect(overlayShown()).toBe(true);
+    expect(props.onZoomChange.mock.calls).toEqual([[true], [false]]);
   });
 
   test('scale is clamped between 1 and 3', async () => {
     await mount();
     const g = pinchController();
     await act(async () => { g.begin(); g.activate(); g.update({ scale: 5 }); });
-    expect(layerStyle().scale).toBe(3);
+    await expectLayer({ scale: 3, translateX: 0, translateY: 0 });
     await act(async () => { g.update({ scale: 0.1 }); });
     await act(async () => { g.update({ scale: 1.5 }); });
     await act(async () => g.end({ scale: 1.5 }));
     // A zoomed item keeps its scale into the next pinch, which multiplies it and is clamped again.
     const next = pinchController();
     await act(async () => { next.begin(); next.activate(); next.update({ scale: 4 }); });
-    expect(layerStyle().scale).toBe(3);
+    await expectLayer({ scale: 3, translateX: 0, translateY: 0 });
     await act(async () => { next.update({ scale: 0.01 }); });
     await act(async () => next.end({ scale: 0.01 }));
-    expect(layerStyle().scale).toBe(1);
+    await expectLayer({ scale: 1, translateX: 0, translateY: 0 });
   });
 
   test('one finger moves the zoomed video, limited to its edges', async () => {
@@ -105,21 +128,21 @@ describe('pinch zoom', () => {
     await pinch(2);
     const pan = panController();
     await act(async () => { pan.begin(); pan.activate(); pan.update({ translationX: 50, translationY: -30 }); });
-    expect(layerStyle()).toEqual(expect.objectContaining({ scale: 2, translateX: 50, translateY: -30 }));
+    await expectLayer({ scale: 2, translateX: 50, translateY: -30 });
     // At 2x the video overflows by half its size on each side: 200 x 400 here (400 x 800 item).
     await act(async () => { pan.update({ translationX: 999, translationY: -999 }); });
-    expect(layerStyle()).toEqual(expect.objectContaining({ translateX: 200, translateY: -400 }));
+    await expectLayer({ scale: 2, translateX: 200, translateY: -400 });
     await act(async () => pan.end());
     // Zooming out re-clamps the offset to the smaller overflow.
     await pinch(0.75);
-    expect(layerStyle()).toEqual(expect.objectContaining({ scale: 1.5, translateX: 100, translateY: -200 }));
+    await expectLayer({ scale: 1.5, translateX: 100, translateY: -200 });
   });
 
   test('the pan does nothing while not zoomed', async () => {
     await mount();
     const pan = panController();
     await act(async () => { pan.begin(); pan.activate(); pan.update({ translationX: 80, translationY: 80 }); });
-    expect(layerStyle()).toEqual({ scale: 1, translateX: 0, translateY: 0 });
+    await expectLayer({ scale: 1, translateX: 0, translateY: 0 });
   });
 
   test('a tap still pauses and a double tap still adds to cart while zoomed', async () => {
@@ -151,12 +174,12 @@ describe('pinch zoom', () => {
     await pinch(2);
     expect(overlayShown()).toBe(false);
     await view.rerender(<PlaybackProvider><TrailerItem {...props} active={false} /></PlaybackProvider>);
-    expect(layerStyle()).toEqual({ scale: 1, translateX: 0, translateY: 0 });
+    await expectLayer({ scale: 1, translateX: 0, translateY: 0 });
     expect(overlayShown()).toBe(true);
     expect(props.onZoomChange).toHaveBeenLastCalledWith(false);
     // Coming back to it starts at 1x.
     await view.rerender(<PlaybackProvider><TrailerItem {...props} active /></PlaybackProvider>);
-    expect(layerStyle().scale).toBe(1);
+    await expectLayer({ scale: 1, translateX: 0, translateY: 0 });
   });
 
   test('unmounting while zoomed releases the list lock', async () => {
