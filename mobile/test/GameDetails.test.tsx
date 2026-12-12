@@ -37,6 +37,14 @@ function SaveOnMount({ saved }: { saved: Parameters<ReturnType<typeof useSaved>[
   return null;
 }
 
+let api: ReturnType<typeof useSaved>;
+function SaveInInterested({ saved }: { saved: Parameters<ReturnType<typeof useSaved>['save']>[0] }) {
+  api = useSaved();
+  const { saveInterested } = api;
+  useEffect(() => { saveInterested(saved); }, [saveInterested, saved]);
+  return null;
+}
+
 const gone = game({ appid: 50, name: 'Gone Game', headerImage: 'https://img/gone.jpg' });
 const goneNoImage = game({ appid: 51, name: 'Gone Bare', headerImage: '' });
 
@@ -126,11 +134,14 @@ test('the trailer plays on top in place of the image, and a tap pauses it', asyn
 
 test('the image shows when there is no trailer for the platform', async () => {
   games.push(game({ appid: 12, name: 'No trailer', headerImage: 'https://img/h.jpg', trailer: { thumbnail: 't' } as never }));
-  await renderView(12);
-  expect(await screen.findByText('No trailer')).toBeTruthy();
-  expect(screen.getByTestId('details-image')).toBeTruthy();
-  expect(screen.queryByTestId('video-view')).toBeNull();
-  games.pop();
+  try {
+    await renderView(12);
+    expect(await screen.findByText('No trailer')).toBeTruthy();
+    expect(screen.getByTestId('details-image')).toBeTruthy();
+    expect(screen.queryByTestId('video-view')).toBeNull();
+  } finally {
+    games.pop();
+  }
 });
 
 test('the trailer does not play when active is false', async () => {
@@ -167,4 +178,43 @@ test('a saved game missing from the catalog with no saved image shows the name a
 test('an unknown game that is not saved still shows Game not found', async () => {
   await renderView(999);
   expect(await screen.findByText(copy.notFound)).toBeTruthy();
+});
+
+test('a game outside the catalog can be unsaved, restored with its folders by Undo, and saved again', async () => {
+  await renderView(50, { extra: <SaveInInterested saved={gone} /> });
+  await fireEvent.press(await screen.findByLabelText(copy.saved));
+  expect(screen.getByText('Gone Game')).toBeTruthy();
+  expect(screen.getByLabelText(copy.save)).toBeTruthy();
+  expect(api.isSaved(50)).toBe(false);
+  expect(screen.getByText(copy.removedFromSaved)).toBeTruthy();
+
+  await fireEvent.press(screen.getByText(copy.undo));
+  expect(api.isSaved(50)).toBe(true);
+  expect(api.state.games['50'].folders).toEqual(['interested']);
+  expect(screen.getByLabelText(copy.saved)).toBeTruthy();
+
+  await fireEvent.press(screen.getByLabelText(copy.saved));
+  await fireEvent.press(screen.getByLabelText(copy.save));
+  expect(api.isSaved(50)).toBe(true);
+  expect(api.state.games['50'].name).toBe('Gone Game');
+  expect(api.state.games['50'].headerImage).toBe('https://img/gone.jpg');
+  expect(screen.getByLabelText(copy.saved)).toBeTruthy();
+});
+
+test('a manual pause is forgotten when the page stops being active', async () => {
+  const fetchFn = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs });
+  const tree = (active: boolean) => (
+    <MuteProvider>
+      <CatalogDataProvider region="us" deps={{ fetchFn, store: memoryStore() }}>
+        <GameDetailsView appid={10} active={active} focused />
+      </CatalogDataProvider>
+    </MuteProvider>
+  );
+  const view = await render(tree(true));
+  await fireEvent.press(await screen.findByTestId('details-trailer'));
+  expect(screen.getByTestId('play-icon')).toBeTruthy();
+  await view.rerender(tree(false));
+  await view.rerender(tree(true));
+  expect(screen.queryByTestId('play-icon')).toBeNull();
+  expect(players[0].playing).toBe(true);
 });

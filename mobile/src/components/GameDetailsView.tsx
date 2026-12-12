@@ -10,10 +10,12 @@ import { pickSource, type Platform } from '../feed/eligibility';
 import { useMute } from '../feed/MuteProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
 import { ViewTracker } from '../feed/viewTracker';
+import type { SavedGame } from '../saved/saved';
 import { useSaved } from '../saved/SavedProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import { ErrorState } from './ErrorState';
 import { useSaveAction } from './FolderSheet';
+import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
 import { TrailerPlayer } from './TrailerPlayer';
 
@@ -43,12 +45,9 @@ export function GameDetailsView({ appid, active, focused }: Props) {
   if (game) {
     return <CatalogDetails game={game} price={prices.prices[String(appid)]} currency={prices.currency} active={active} focused={focused} />;
   }
+  // A tombstone (just unsaved from this page) keeps the page up, showing "Save".
   const savedGame = state.games[String(appid)];
-  if (savedGame && !savedGame.deleted) {
-    return (
-      <MissingDetails appid={appid} name={savedGame.name} headerImage={savedGame.headerImage} />
-    );
-  }
+  if (savedGame) return <MissingDetails game={savedGame} />;
   return <View style={styles.center}><Text style={styles.message}>{copy.notFound}</Text></View>;
 }
 
@@ -82,6 +81,8 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
     tracker.start(game.appid);
     return () => { tracker.finish(); };
   }, [active, game.appid, tracker]);
+  // Leaving the page (or switching game) forgets a manual pause, so coming back plays again.
+  useEffect(() => { if (!active) setUserPaused(false); }, [active]);
   useEffect(() => { setUserPaused(false); }, [game.appid]);
 
   const inCart = cart.has(game.appid);
@@ -143,9 +144,26 @@ function CatalogDetails({ game, price, currency, active, focused }: CatalogProps
   );
 }
 
-function MissingDetails({ appid, name, headerImage }: { appid: number; name: string; headerImage: string }) {
+/**
+ * A game that left the catalog is toggled through its SavedGame record (the catalog entry is gone):
+ * unsave keeps the record, Undo restores it as it was, and saving again starts a fresh record in no folder.
+ */
+function MissingDetails({ game: record }: { game: SavedGame }) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
+  const { unsave, restore } = useSaved();
+  const toast = useToast();
+  const { appid, name, headerImage } = record;
+  const saved = !record.deleted;
+  const toggle = () => {
+    if (saved) {
+      unsave(appid);
+      toast.show(copy.removedFromSaved, { label: copy.undo, onPress: () => restore(record) });
+    } else {
+      restore({ ...record, folders: [], savedAt: Date.now() });
+      toast.show(copy.savedToast);
+    }
+  };
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
       {headerImage !== '' && (
@@ -162,6 +180,16 @@ function MissingDetails({ appid, name, headerImage }: { appid: number; name: str
         >
           <Ionicons name="open-outline" size={22} color="#000" />
           <Text style={styles.cartText}>{copy.viewOnSteam}</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.saveButton, saved && styles.saveButtonOn]}
+          onPress={toggle}
+          accessibilityRole="button"
+          accessibilityLabel={saved ? copy.saved : copy.save}
+          accessibilityState={{ selected: saved }}
+        >
+          <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
+          <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
         </Pressable>
       </View>
     </ScrollView>
