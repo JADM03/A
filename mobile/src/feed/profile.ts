@@ -39,25 +39,6 @@ export function hide(p: Profile, appid: number, cfg: FeedConfig = FEED_CONFIG): 
   return { ...p, hidden: hidden.slice(-cfg.hiddenLimit) };
 }
 
-export function unhide(p: Profile, appid: number): Profile {
-  return { ...p, hidden: p.hidden.filter((x) => x !== appid) };
-}
-
-/** Undoes one applySignal. Clamping makes it inexact at the weight limits; the result stays within them. */
-export function revertSignal(
-  p: Profile,
-  kind: SignalKind,
-  genres: string[],
-  cfg: FeedConfig = FEED_CONFIG,
-): Profile {
-  const weights = { ...p.weights };
-  for (const g of genres) {
-    const next = (weights[g] ?? 0) - cfg.deltas[kind];
-    weights[g] = Math.min(cfg.weightMax, Math.max(cfg.weightMin, next));
-  }
-  return { ...p, weights, signalCount: Math.max(0, p.signalCount - 1) };
-}
-
 export function scoreGame(p: Profile, game: CatalogGame): number {
   if (game.genres.length === 0) return 0;
   const sum = game.genres.reduce((acc, g) => acc + (p.weights[g] ?? 0), 0);

@@ -66,18 +66,16 @@ test('a pending save is flushed immediately when the app leaves the foreground',
   expect(setItem).toHaveBeenCalledTimes(1);
 });
 
-test('hide, unhide and revert update the profile, also when called before it loaded', async () => {
+test('hide and record update the profile, also when called before it loaded', async () => {
   const stored = { ...applySignal(emptyProfile(), 'cart', ['RPG']), hidden: [1] };
   const store = memoryStore({ 'profile:v1': JSON.stringify(stored) });
   const { result } = await renderHook(() => useProfile(), { wrapper: wrapperFor(store) });
   await act(async () => {
     result.current.hide(2);
-    result.current.unhide(1);
     result.current.record('notInterested', ['RPG']);
-    result.current.revert('notInterested', ['RPG']);
   });
   await act(async () => { await Promise.resolve(); });
-  expect(result.current.profile.hidden).toEqual([2]);
-  expect(result.current.profile.weights).toEqual({ RPG: 3 });
-  expect(result.current.profile.signalCount).toBe(1);
+  expect(result.current.profile.hidden).toEqual([1, 2]);
+  expect(result.current.profile.weights).toEqual({ RPG: 1 });
+  expect(result.current.profile.signalCount).toBe(2);
 });
