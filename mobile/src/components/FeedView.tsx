@@ -84,8 +84,9 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
   const advance = useCallback((index: number) => {
     if (index < items.length) listRef.current?.scrollToIndex(index);
     else if (loadMore()) setAdvanceTo(index);
-    else setExhausted(true);
-  }, [items.length, loadMore]);
+    // For you keeps the answered game on screen; only Discover (where nothing is left to show) ends in the empty state.
+    else if (discover) setExhausted(true);
+  }, [items.length, loadMore, discover]);
 
   // Each answer counts once per game, however fast the taps come.
   const onNotInterested = useCallback((game: CatalogGame) => {

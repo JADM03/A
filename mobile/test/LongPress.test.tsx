@@ -216,5 +216,14 @@ describe('not interested from the menu', () => {
     expect(profile.hidden).toEqual([appid]);
     expect(profile.weights[appid % 2 === 1 ? 'Action' : 'RPG']).toBeLessThanOrEqual(-2);
     expect(scrollTo.mock.calls.filter(([a]) => a && typeof a === 'object' && a.animated === true)).toHaveLength(1);
+    // The answered game stays rendered behind the user and the next item is the one shown.
+    const items = screen.getAllByTestId('trailer-item');
+    expect(items[0]).toBe(firstItem);
+    expect(within(items[0]).getByText(name)).toBeTruthy();
+    const nextName = within(items[1]).getByText(/^Game \d+$/).props.children as string;
+    expect(nextName).not.toBe(name);
+    const playing = screen.getAllByTestId('video-view').filter((v) => v.props.player.playing);
+    expect(playing).toHaveLength(1);
+    expect(within(items[1]).getByTestId('video-view').props.player.playing).toBe(true);
   });
 });
