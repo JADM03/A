@@ -37,13 +37,17 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
   const { state: savedState, saveInterested } = useSaved();
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const router = useRouter();
-  const { profile, record, markSeen, hide } = useProfile();
-  const { items: built, loadMore } = useFeed({ data, profile, filter, platform, source });
-  // A game hidden elsewhere (Discover) leaves the list as it is shown, without rebuilding it or losing the
-  // position. Discover itself keeps what you hide behind you.
+  const { profile, loaded, record, markSeen, hide } = useProfile();
+  const activeRef = useRef(0);
+  const isPristine = useCallback(() => activeRef.current === 0, []);
+  const { items: built, loadMore } = useFeed({ data, profile, filter, platform, source, loaded, isPristine });
+  // Games hidden elsewhere leave the list as it is shown, without rebuilding it or losing the position. In
+  // Discover only the games you hide in this session stay behind you; older hidden ones never show.
+  const hiddenNow = useRef(new Set<number>());
   const items = useMemo(() => {
-    if (discover || profile.hidden.length === 0) return built;
+    if (profile.hidden.length === 0) return built;
     const hidden = new Set(profile.hidden);
+    if (discover) hiddenNow.current.forEach((id) => hidden.delete(id));
     return built.filter((g) => !hidden.has(g.appid));
   }, [built, profile.hidden, discover]);
   const { muted, toggleMute } = useMute();
@@ -52,6 +56,7 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
   // A tap pauses the trailer; it stays paused when the system pause ends, and a new item starts playing.
   const [userPaused, setUserPaused] = useState(false);
   const { active, onActiveChange: changeActive } = useViewSession({ tracker, items, paused: paused || userPaused, record, markSeen });
+  activeRef.current = active;
   // Same update as the index change, so the pause icon never shows for a render on the new item.
   const onActiveChange = useCallback((index: number) => {
     setUserPaused(false);
@@ -81,7 +86,6 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
   }, [items.length, loadMore]);
 
   // Each answer counts once per game, however fast the taps come.
-  const hiddenNow = useRef(new Set<number>());
   const onNotInterested = useCallback((game: CatalogGame) => {
     if (hiddenNow.current.has(game.appid)) return;
     hiddenNow.current.add(game.appid);

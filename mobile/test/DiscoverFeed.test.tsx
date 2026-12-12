@@ -5,6 +5,7 @@ import Index from '../app/index';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import type { KeyValueStore } from '../src/data/catalogClient';
 import { MuteProvider } from '../src/feed/MuteProvider';
+import { emptyProfile } from '../src/feed/profile';
 import { ProfileProvider, useProfile } from '../src/feed/ProfileProvider';
 import { en as copy } from '../src/i18n/strings';
 import { useSaved } from '../src/saved/SavedProvider';
@@ -195,4 +196,22 @@ test('an old discover:v1 entry is removed at startup', async () => {
   const store = memoryStore({ 'discover:v1': JSON.stringify({ appids: [1], index: 0, interested: 0 }) });
   await openDiscover(5, store);
   expect(await store.getItem('discover:v1')).toBeNull();
+});
+
+test('a profile that loads after the catalog leaves no hidden or liked game in Discover', async () => {
+  const stored = { ...emptyProfile(), weights: { Action: 5 }, hidden: [2, 4], signalCount: 1 };
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const base = memoryStore({ 'profile:v1': JSON.stringify(stored) });
+  await openDiscover(10, { ...base, getItem: async (k) => { await gate; return base.getItem(k); } });
+  await act(async () => { release(); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  // Odd games are Action (liked, score 5); 2 and 4 are hidden: only 6, 8 and 10 may show.
+  expect(names().sort()).toEqual(['Game 10', 'Game 6', 'Game 8']);
+});
+
+test('a game hidden before this session never shows in Discover, even when it was built into the list', async () => {
+  const stored = { ...emptyProfile(), hidden: [2] };
+  await openDiscover(10, memoryStore({ 'profile:v1': JSON.stringify(stored) }));
+  expect(names()).not.toContain('Game 2');
 });
